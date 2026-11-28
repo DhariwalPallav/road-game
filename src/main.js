@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import GUI from 'lil-gui';
 import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
-import { roadX } from './world/roadPath.js';   // NEW (pointAt/curvatureAt no longer needed here)
+import { roadX } from './world/roadPath.js';
+import { createVehicle, updateVehicle } from './vehicle.js';
+import { createCar } from './carFactory.js';                        // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -21,12 +24,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-// 2. A mesh = geometry + material
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0x44aa88 })
-);
-scene.add(cube);
+// 2. The player's car (a Group of meshes built from code)
+const car = createCar('hatchback');                                 // CHANGED
+scene.add(car);                                                     // CHANGED
 
 // 3. Light, sky, fog
 const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -46,7 +46,16 @@ setInterval(() => {
               'triangles:', renderer.info.render.triangles);
 }, 2000);
 
-let offset = 0;   // NEW: sideways distance from the road centre (metres)
+// The vehicle owns speed, distance (d) and sideways offset
+const vehicle = createVehicle();
+
+// Live tuning sliders
+const gui = new GUI();
+const f = gui.addFolder('Vehicle');
+f.add(CONFIG.vehicle, 'accel', 5, 60);
+f.add(CONFIG.vehicle, 'drag', 0.05, 1);
+f.add(CONFIG.vehicle, 'grip', 1, 20);
+f.add(CONFIG.vehicle, 'steerResponse', 10, 150);
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -56,21 +65,24 @@ function frame(now) {
   last = now;
   input.update();
 
-  // NEW: W/S moves along the road, A/D moves sideways across it
-  cube.position.z -= input.throttle * CONFIG.moveSpeed * dt;
-  offset += input.steer * CONFIG.moveSpeed * dt;
-  cube.position.x = roadX(-cube.position.z) + offset;   // follow the road's bends
+  updateVehicle(vehicle, {
+    throttle: Math.max(0, input.throttle),
+    brake: Math.max(0, -input.throttle),
+    steer: input.steer,
+  }, dt);
 
-  chunkManager.update(cube.position.x, cube.position.z);
-  cube.position.y = heightAt(cube.position.x, cube.position.z) + 0.5;
+  // Convert vehicle state back into world position
+  car.position.z = -vehicle.d;                                      // CHANGED
+  car.position.x = roadX(vehicle.d) + vehicle.offset;               // CHANGED
 
-  road.update(cube.position.z);
+  chunkManager.update(car.position.x, car.position.z);              // CHANGED
+  car.position.y = heightAt(car.position.x, car.position.z);        // CHANGED (no + 0.5)
 
-  cube.rotation.x += CONFIG.cubeSpinSpeed * dt;
-  cube.rotation.y += CONFIG.cubeSpinSpeed * dt;
+  road.update(car.position.z);                                      // CHANGED
 
-  const speed = Math.hypot(input.steer, input.throttle) * CONFIG.moveSpeed;
-  updateCamera(camera, cube, dt, speed);
+  // CHANGED: the two cube.rotation spin lines are deleted
+
+  updateCamera(camera, car, dt, vehicle.speed);                     // CHANGED
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

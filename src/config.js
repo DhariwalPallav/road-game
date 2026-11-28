@@ -28,5 +28,14 @@ export const CONFIG = {
   chunk: { size: 64, segments: 32, heightScale: 30, viewRadius: 3, flatShading: true },
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24, step: 2, lift: 0.08 },
+
+  vehicle: {
+    accel: 20,          // m/s² added by full throttle
+    brakePower: 40,     // m/s² removed by full brake
+    drag: 0.25,         // fraction of speed lost per second
+    steerResponse: 60,  // how hard steering pushes sideways
+    steerSpeedRef: 10,  // speed at which steering reaches full strength
+    grip: 6,            // higher = crisper turns, lower = slidey
+  },
 };
 
