@@ -1,32 +1,75 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { pointAt, roadX } from './world/roadPath.js';
+import { roadHeightAt } from './world/chunks.js';
 
-const { width, segmentLength: len, segmentCount: count, segmentsBehind } = CONFIG.road;
-const total = count * len;
-const behind = segmentsBehind * len;
-const mod = (a, n) => ((a % n) + n) % n; // JS % can go negative; this fixes it
+const material = new THREE.MeshStandardMaterial({
+  color: 0x3d3d45,
+  side: THREE.DoubleSide,   // visible from both sides, so a wrong triangle direction can't hide it
+});
 
+// Builds one piece of road covering distances [index * segmentLength, (index + 1) * segmentLength]
+function buildSegment(index) {
+  const { segmentLength, width, step, lift } = CONFIG.road;
+  const steps = Math.round(segmentLength / step);
+  const half = width / 2;
+  const positions = [];
+  const indices = [];
+
+  for (let j = 0; j <= steps; j++) {
+    const d = index * segmentLength + j * step;
+    const c = pointAt(d);                              // road centre
+    const y = roadHeightAt(d) + lift;
+    const slope = (roadX(d + 1) - roadX(d - 1)) / 2;   // how fast the road drifts sideways
+    const len = Math.hypot(1, slope);
+    const px = 1 / len;                                // unit vector pointing to the road's right
+    const pz = slope / len;
+    positions.push(c.x - px * half, y, c.z - pz * half);   // left vertex
+    positions.push(c.x + px * half, y, c.z + pz * half);   // right vertex
+  }
+
+  for (let j = 0; j < steps; j++) {
+    const a = 2 * j, b = 2 * j + 1, c = 2 * j + 2, d = 2 * j + 3;
+    indices.push(a, b, c, b, d, c);                    // two triangles = one quad
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// Same interface as before: createRoad(scene) returns { update(z) }, so main.js doesn't change.
 export function createRoad(scene) {
-  const asphalt = new THREE.MeshStandardMaterial({ color: 0x3a3a40 });
-  const paint = new THREE.MeshStandardMaterial({ color: 0xe8e8e8 });
-  const roadGeo = new THREE.PlaneGeometry(width, len).rotateX(-Math.PI / 2);
-  const dashGeo = new THREE.PlaneGeometry(0.2, len * 0.4).rotateX(-Math.PI / 2);
+  const segments = new Map();   // segment index -> mesh
+  let lastIndex = null;
 
-  const segments = [];
-  for (let i = 0; i < count; i++) {
-    const seg = new THREE.Mesh(roadGeo, asphalt); // shared geometry + material
-    const dash = new THREE.Mesh(dashGeo, paint);
-    dash.position.y = 0.01;
-    seg.position.y = CONFIG.road.y; // just above the ground to avoid flicker
-    seg.add(dash);
-    scene.add(seg);
-    segments.push(seg);
+  function update(z) {
+    const { segmentLength, segmentsBehind, segmentCount } = CONFIG.road;
+    const index = Math.floor(-z / segmentLength);      // which segment is the car on?
+    if (index === lastIndex) return;
+    lastIndex = index;
+
+    const first = index - segmentsBehind;
+    const last = first + segmentCount - 1;
+
+    for (let i = first; i <= last; i++) {
+      if (!segments.has(i)) {
+        const mesh = new THREE.Mesh(buildSegment(i), material);
+        scene.add(mesh);
+        segments.set(i, mesh);
+      }
+    }
+    for (const [i, mesh] of segments) {
+      if (i < first || i > last) {
+        scene.remove(mesh);
+        mesh.geometry.dispose();
+        segments.delete(i);
+      }
+    }
   }
 
-  function update(targetZ) {
-    segments.forEach((seg, i) => {
-      seg.position.z = targetZ + behind - mod(targetZ + behind + i * len, total);
-    });
-  }
+  update(0);
   return { update };
 }

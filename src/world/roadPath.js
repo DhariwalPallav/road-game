@@ -6,7 +6,7 @@ import { createFbm } from './noise.js';
 const fbm = createFbm(CONFIG.noise.seed + 1);
 
 function rawX(d) {
-  return fbm(d * CONFIG.road.freqMul, 0, CONFIG.noise);
+  return fbm(d * CONFIG.road.freqMul, 0, CONFIG.roadNoise);   // CHANGED: calmer road noise
 }
 const startX = rawX(0);   // subtract this so the road always starts at x = 0
 

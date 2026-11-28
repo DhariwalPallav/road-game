@@ -18,11 +18,12 @@ export const CONFIG = {
   fovSpeedMax: 8,    // speed at which the full boost applies (matches moveSpeed for now)
 
   noise: { seed: 1, frequency: 0.01, octaves: 4, lacunarity: 2, gain: 0.8 },
+  roadNoise: { frequency: 0.01, octaves: 2, lacunarity: 2, gain: 0.3 },
 
   patch: { size: 100, segments: 64, heightScale: 30, x: 70, z: -60 },
 
   chunk: { size: 64, segments: 32, heightScale: 30, viewRadius: 3, flatShading: true },
 
-  road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24 },
+  road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24, step: 2, lift: 0.08 },
 };
 
