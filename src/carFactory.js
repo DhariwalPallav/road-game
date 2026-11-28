@@ -37,7 +37,9 @@ export function createCar(type = 'hatchback', color = 0xd94f3d) {
       wheel.position.set(sx * p.width / 2, p.wheelRadius, sz * (p.length / 2 - 0.7));
       car.add(wheel);
       car.userData.wheels.push(wheel);        // saved so we can spin them later
+      car.userData.wheelRadius = p.wheelRadius;   // needed to spin wheels at the right rate
     }
   }
+  car.userData.length = p.length;   // used for slope sampling
   return car;
 }

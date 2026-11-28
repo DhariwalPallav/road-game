@@ -7,7 +7,7 @@ import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
 import { roadX } from './world/roadPath.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
-import { createCar } from './carFactory.js';                        // CHANGED
+import { createCar } from './carFactory.js';
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -25,8 +25,9 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 // 2. The player's car (a Group of meshes built from code)
-const car = createCar('hatchback');                                 // CHANGED
-scene.add(car);                                                     // CHANGED
+const car = createCar('hatchback');
+car.rotation.order = 'YXZ';                                         // CHANGED: turn first, then tilt
+scene.add(car);
 
 // 3. Light, sky, fog
 const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -46,7 +47,6 @@ setInterval(() => {
               'triangles:', renderer.info.render.triangles);
 }, 2000);
 
-// The vehicle owns speed, distance (d) and sideways offset
 const vehicle = createVehicle();
 
 // Live tuning sliders
@@ -56,6 +56,7 @@ f.add(CONFIG.vehicle, 'accel', 5, 60);
 f.add(CONFIG.vehicle, 'drag', 0.05, 1);
 f.add(CONFIG.vehicle, 'grip', 1, 20);
 f.add(CONFIG.vehicle, 'steerResponse', 10, 150);
+f.add(CONFIG.vehicle, 'turnSmooth', 1, 20);
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -71,18 +72,33 @@ function frame(now) {
     steer: input.steer,
   }, dt);
 
-  // Convert vehicle state back into world position
-  car.position.z = -vehicle.d;                                      // CHANGED
-  car.position.x = roadX(vehicle.d) + vehicle.offset;               // CHANGED
+  car.position.z = -vehicle.d;
+  car.position.x = roadX(vehicle.d) + vehicle.offset;
 
-  chunkManager.update(car.position.x, car.position.z);              // CHANGED
-  car.position.y = heightAt(car.position.x, car.position.z);        // CHANGED (no + 0.5)
+  chunkManager.update(car.position.x, car.position.z);
 
-  road.update(car.position.z);                                      // CHANGED
+  // CHANGED: sample ground at front and rear, sit at their average, tilt to match
+  const L = car.userData.length;
+  const hFront = heightAt(car.position.x, car.position.z - L / 2);
+  const hRear  = heightAt(car.position.x, car.position.z + L / 2);
+  const hMid   = heightAt(car.position.x, car.position.z);
+  car.position.y = Math.max(hMid, (hFront + hRear) / 2);
+  const targetPitch = Math.atan2(hFront - hRear, L);
+  car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, CONFIG.vehicle.turnSmooth * dt);
 
-  // CHANGED: the two cube.rotation spin lines are deleted
+  road.update(car.position.z);
 
-  updateCamera(camera, car, dt, vehicle.speed);                     // CHANGED
+  // Heading = road direction + sideways slide, eased toward the target
+  const roadSlope = roadX(vehicle.d + 1) - roadX(vehicle.d);
+  const slide = vehicle.lateralVel / Math.max(Math.abs(vehicle.speed), 1);   // CHANGED: abs
+  const targetYaw = -Math.atan(roadSlope + slide);
+  car.rotation.y += (targetYaw - car.rotation.y) * Math.min(1, CONFIG.vehicle.turnSmooth * dt);
+
+  // Wheel spin (negative speed spins them backward automatically)
+  const spin = (vehicle.speed / car.userData.wheelRadius) * dt;
+  for (const wheel of car.userData.wheels) wheel.rotation.x -= spin;
+
+  updateCamera(camera, car, dt, Math.abs(vehicle.speed));            // CHANGED: abs for FOV
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

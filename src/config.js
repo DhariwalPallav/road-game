@@ -30,12 +30,15 @@ export const CONFIG = {
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24, step: 2, lift: 0.08 },
 
   vehicle: {
-    accel: 20,          // m/s² added by full throttle
+    accel: 12,          // m/s² added by full throttle
     brakePower: 40,     // m/s² removed by full brake
-    drag: 0.25,         // fraction of speed lost per second
+    drag: 0.4,         // fraction of speed lost per second
     steerResponse: 60,  // how hard steering pushes sideways
     steerSpeedRef: 10,  // speed at which steering reaches full strength
     grip: 6,            // higher = crisper turns, lower = slidey
+    turnSmooth: 8,   // how quickly the car's heading follows its direction of travel
+    reverseAccel: 8,    // m/s² when reversing
+    maxReverse: 8,      // top reverse speed (m/s)
   },
 };
 
