@@ -12,6 +12,9 @@ export const CONFIG = {
   camOffsetY: 2,
   camOffsetZ: 6,
   camDamping: 5,     // higher = stiffer follow, lower = floatier
+  camClearance: 2.5,   // desired camera height above the ground (metres)
+  camSafeY: 0.6,       // hard minimum above the ground, last-resort clamp
+  camLookAhead: 8,     // camera looks this many metres ahead of the cube
 
   fovBase: 60,       // degrees at standstill
   fovBoost: 15,      // extra degrees at top speed
