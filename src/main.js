@@ -4,7 +4,7 @@ import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
-import { pointAt, curvatureAt } from './world/roadPath.js';   // NEW
+import { roadX } from './world/roadPath.js';   // NEW (pointAt/curvatureAt no longer needed here)
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -40,23 +40,13 @@ scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
 
-// NEW: TEMPORARY debug line showing the road centerline path (remove later)
-const pathPoints = [];
-for (let d = -100; d <= 1000; d += 4) {
-  const p = pointAt(d);
-  pathPoints.push(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1.5, p.z));
-}
-scene.add(new THREE.Line(
-  new THREE.BufferGeometry().setFromPoints(pathPoints),
-  new THREE.LineBasicMaterial({ color: 0xff3366, fog: false })
-));
-console.log('pointAt(100):', pointAt(100), 'curvatureAt(100):', curvatureAt(100));
-
 // TEMPORARY debug: prints GPU geometry count and triangle count every 2 seconds
 setInterval(() => {
   console.log('geometries:', renderer.info.memory.geometries,
               'triangles:', renderer.info.render.triangles);
 }, 2000);
+
+let offset = 0;   // NEW: sideways distance from the road centre (metres)
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -65,8 +55,11 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
   input.update();
-  cube.position.x += input.steer * CONFIG.moveSpeed * dt;
+
+  // NEW: W/S moves along the road, A/D moves sideways across it
   cube.position.z -= input.throttle * CONFIG.moveSpeed * dt;
+  offset += input.steer * CONFIG.moveSpeed * dt;
+  cube.position.x = roadX(-cube.position.z) + offset;   // follow the road's bends
 
   chunkManager.update(cube.position.x, cube.position.z);
   cube.position.y = heightAt(cube.position.x, cube.position.z) + 0.5;
