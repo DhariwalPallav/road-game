@@ -1,24 +1,41 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
+import { roadX } from './roadPath.js';   // NEW: chunks.js imports roadPath.js (never the reverse)
 
 const fbm = createFbm(CONFIG.noise.seed);
 const material = new THREE.MeshStandardMaterial({
   color: 0x5f8f4e,
-  flatShading: CONFIG.chunk.flatShading,   // NEW: controlled from config
+  flatShading: CONFIG.chunk.flatShading,
 });
 
-// Pure function: world position in, terrain height out.
-export function heightAt(x, z) {
+// NEW: the old heightAt, renamed. Pure hills, ignoring the road.
+function rawHeight(x, z) {
   const n = fbm(x, z, CONFIG.noise);
   return ((n + 1) / 2 - 0.4) * CONFIG.chunk.heightScale;
 }
 
-// NEW: smooth normals from the height function itself, so chunk edges always agree.
+// NEW: height of the road surface after d metres (hill height under the centerline)
+export function roadHeightAt(d) {
+  return rawHeight(roadX(d), -d);
+}
+
+// NEW: hills near the road are flattened to the road's height
+export function heightAt(x, z) {
+  const raw = rawHeight(x, z);
+  const d = -z;                                   // distance along the road
+  const dist = Math.abs(x - roadX(d));            // sideways distance from the centerline
+  const { flatWidth, blendWidth } = CONFIG.road;
+  if (dist >= flatWidth + blendWidth) return raw; // far from the road: untouched (fast exit)
+  const t = THREE.MathUtils.smoothstep(dist, flatWidth, flatWidth + blendWidth);
+  return THREE.MathUtils.lerp(roadHeightAt(d), raw, t);
+}
+
+// Smooth normals from the height function itself, so chunk edges always agree.
 function setSeamlessNormals(geometry, offsetX, offsetZ) {
   const pos = geometry.attributes.position;
   const normal = geometry.attributes.normal;
-  const e = 1;                                    // sample distance (world units)
+  const e = 1;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + offsetX;
     const z = pos.getZ(i) + offsetZ;
@@ -44,7 +61,6 @@ export function createChunk(cx, cz) {
     pos.setY(i, heightAt(worldX, worldZ));
   }
 
-  // NEW: flat shading ignores vertex normals, so only compute them for smooth mode
   if (!CONFIG.chunk.flatShading) {
     setSeamlessNormals(geometry, offsetX, offsetZ);
   }
