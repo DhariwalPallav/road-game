@@ -4,6 +4,7 @@ import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
+import { pointAt, curvatureAt } from './world/roadPath.js';   // NEW
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -37,7 +38,19 @@ scene.background = new THREE.Color(CONFIG.skyColor);
 scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 
 const road = createRoad(scene);
-const chunkManager = createChunkManager(scene);   // NEW: replaces the fixed 3x3 grid
+const chunkManager = createChunkManager(scene);
+
+// NEW: TEMPORARY debug line showing the road centerline path (remove later)
+const pathPoints = [];
+for (let d = -100; d <= 1000; d += 4) {
+  const p = pointAt(d);
+  pathPoints.push(new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1.5, p.z));
+}
+scene.add(new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(pathPoints),
+  new THREE.LineBasicMaterial({ color: 0xff3366, fog: false })
+));
+console.log('pointAt(100):', pointAt(100), 'curvatureAt(100):', curvatureAt(100));
 
 // TEMPORARY debug: prints GPU geometry count and triangle count every 2 seconds
 setInterval(() => {
@@ -55,7 +68,7 @@ function frame(now) {
   cube.position.x += input.steer * CONFIG.moveSpeed * dt;
   cube.position.z -= input.throttle * CONFIG.moveSpeed * dt;
 
-  chunkManager.update(cube.position.x, cube.position.z);   // NEW: stream chunks
+  chunkManager.update(cube.position.x, cube.position.z);
   cube.position.y = heightAt(cube.position.x, cube.position.z) + 0.5;
 
   road.update(cube.position.z);
