@@ -7,9 +7,10 @@ import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
 import { roadX } from './world/roadPath.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
-import { createCar, disposeCar } from './carFactory.js';      // CHANGED
-import { createGarage } from './garage.js';                   // CHANGED
-import { loadGarage, saveGarage } from './save.js';           // CHANGED
+import { createCar, disposeCar } from './carFactory.js';
+import { createGarage } from './garage.js';
+import { loadGarage, saveGarage } from './save.js';
+import { createEnvironment } from './environment.js';             // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -26,15 +27,15 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-// 2. The player's car. CHANGED: `let`, because the garage replaces it.
+// 2. The player's car (the garage replaces it when settings change)
 let car = null;
 function setCar(opts) {
   const next = createCar('hatchback', opts);
   if (car) {
-    next.position.copy(car.position);   // keep place and heading
+    next.position.copy(car.position);
     next.rotation.copy(car.rotation);
     scene.remove(car);
-    disposeCar(car);                    // free GPU memory
+    disposeCar(car);
   }
   car = next;
   scene.add(car);
@@ -51,10 +52,13 @@ createGarage(garageState, (state) => {
 const sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.position.set(20, 40, 10);
 scene.add(sun);
-scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);            // CHANGED: named, so we can dim it
+scene.add(ambient);
 
 scene.background = new THREE.Color(CONFIG.skyColor);
 scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
+
+const env = createEnvironment(scene, sun, ambient);               // CHANGED (after background and fog exist)
 
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
@@ -75,6 +79,9 @@ f.add(CONFIG.vehicle, 'drag', 0.05, 1);
 f.add(CONFIG.vehicle, 'grip', 1, 20);
 f.add(CONFIG.vehicle, 'steerResponse', 10, 150);
 f.add(CONFIG.vehicle, 'turnSmooth', 1, 20);
+const t = gui.addFolder('Time');                                   // CHANGED
+t.add(env, 'time', 0, 1, 0.001).listen();                          // drag to scrub the day
+t.add(CONFIG.time, 'dayLength', 10, 600);
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -115,6 +122,8 @@ function frame(now) {
   // Wheel spin
   const spin = (vehicle.speed / car.userData.wheelRadius) * dt;
   for (const wheel of car.userData.wheels) wheel.rotation.x -= spin;
+
+  env.update(dt);                                                  // CHANGED
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed));
 

@@ -47,5 +47,10 @@ export const CONFIG = {
   spoiler: 'none',     // 'none' | 'small' | 'large'
   rideHeight: 0.05,    // metres the body sits above the wheel line
   },
+
+  time: {
+  start: 0.35,      // morning
+  dayLength: 180,   // seconds for one full day
+  },
 };
 
