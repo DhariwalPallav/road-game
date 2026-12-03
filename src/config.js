@@ -40,5 +40,12 @@ export const CONFIG = {
     reverseAccel: 8,    // m/s² when reversing
     maxReverse: 8,      // top reverse speed (m/s)
   },
+
+  garage: {
+  color: '#d94f3d',
+  wheelScale: 1,       // 1 = normal wheels
+  spoiler: 'none',     // 'none' | 'small' | 'large'
+  rideHeight: 0.05,    // metres the body sits above the wheel line
+  },
 };
 

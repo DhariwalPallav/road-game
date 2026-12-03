@@ -7,7 +7,9 @@ import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
 import { roadX } from './world/roadPath.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
-import { createCar } from './carFactory.js';
+import { createCar, disposeCar } from './carFactory.js';      // CHANGED
+import { createGarage } from './garage.js';                   // CHANGED
+import { loadGarage, saveGarage } from './save.js';           // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -24,10 +26,26 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-// 2. The player's car (a Group of meshes built from code)
-const car = createCar('hatchback');
-car.rotation.order = 'YXZ';                                         // CHANGED: turn first, then tilt
-scene.add(car);
+// 2. The player's car. CHANGED: `let`, because the garage replaces it.
+let car = null;
+function setCar(opts) {
+  const next = createCar('hatchback', opts);
+  if (car) {
+    next.position.copy(car.position);   // keep place and heading
+    next.rotation.copy(car.rotation);
+    scene.remove(car);
+    disposeCar(car);                    // free GPU memory
+  }
+  car = next;
+  scene.add(car);
+}
+
+const garageState = loadGarage(CONFIG.garage);
+setCar(garageState);
+createGarage(garageState, (state) => {
+  saveGarage(state);
+  setCar(state);
+});
 
 // 3. Light, sky, fog
 const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -77,7 +95,7 @@ function frame(now) {
 
   chunkManager.update(car.position.x, car.position.z);
 
-  // CHANGED: sample ground at front and rear, sit at their average, tilt to match
+  // Sample ground at front and rear, sit at their average, tilt to match
   const L = car.userData.length;
   const hFront = heightAt(car.position.x, car.position.z - L / 2);
   const hRear  = heightAt(car.position.x, car.position.z + L / 2);
@@ -90,15 +108,15 @@ function frame(now) {
 
   // Heading = road direction + sideways slide, eased toward the target
   const roadSlope = roadX(vehicle.d + 1) - roadX(vehicle.d);
-  const slide = vehicle.lateralVel / Math.max(Math.abs(vehicle.speed), 1);   // CHANGED: abs
+  const slide = vehicle.lateralVel / Math.max(Math.abs(vehicle.speed), 1);
   const targetYaw = -Math.atan(roadSlope + slide);
   car.rotation.y += (targetYaw - car.rotation.y) * Math.min(1, CONFIG.vehicle.turnSmooth * dt);
 
-  // Wheel spin (negative speed spins them backward automatically)
+  // Wheel spin
   const spin = (vehicle.speed / car.userData.wheelRadius) * dt;
   for (const wheel of car.userData.wheels) wheel.rotation.x -= spin;
 
-  updateCamera(camera, car, dt, Math.abs(vehicle.speed));            // CHANGED: abs for FOV
+  updateCamera(camera, car, dt, Math.abs(vehicle.speed));
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
