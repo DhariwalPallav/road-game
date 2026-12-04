@@ -52,5 +52,14 @@ export const CONFIG = {
   start: 0.35,      // morning
   dayLength: 180,   // seconds for one full day
   },
+
+  biomeNoise: { frequency: 0.002, octaves: 1, lacunarity: 2, gain: 0.5 },  // slow: features about 500 m wide
+
+  biome: {
+    forestColor: 0x5f8f4e,
+    desertColor: 0xd9b26f,
+    blend: 0.25,     // noise range over which forest fades to desert (bigger = softer)
+    yOffset: 10,     // noise sample row; change it to shuffle where biomes appear
+  },
 };
 

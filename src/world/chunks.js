@@ -1,32 +1,34 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
-import { roadX } from './roadPath.js';   // NEW: chunks.js imports roadPath.js (never the reverse)
+import { roadX } from './roadPath.js';
+import { groundColorAt } from './biomes.js';                 // CHANGED
 
 const fbm = createFbm(CONFIG.noise.seed);
 const material = new THREE.MeshStandardMaterial({
-  color: 0x5f8f4e,
+  color: 0xffffff,                                            // CHANGED: white, so vertex colors show true
+  vertexColors: true,                                         // CHANGED
   flatShading: CONFIG.chunk.flatShading,
 });
 
-// NEW: the old heightAt, renamed. Pure hills, ignoring the road.
+// Pure hills, ignoring the road.
 function rawHeight(x, z) {
   const n = fbm(x, z, CONFIG.noise);
   return ((n + 1) / 2 - 0.4) * CONFIG.chunk.heightScale;
 }
 
-// NEW: height of the road surface after d metres (hill height under the centerline)
+// Height of the road surface after d metres (hill height under the centerline)
 export function roadHeightAt(d) {
   return rawHeight(roadX(d), -d);
 }
 
-// NEW: hills near the road are flattened to the road's height
+// Hills near the road are flattened to the road's height
 export function heightAt(x, z) {
   const raw = rawHeight(x, z);
-  const d = -z;                                   // distance along the road
-  const dist = Math.abs(x - roadX(d));            // sideways distance from the centerline
+  const d = -z;
+  const dist = Math.abs(x - roadX(d));
   const { flatWidth, blendWidth } = CONFIG.road;
-  if (dist >= flatWidth + blendWidth) return raw; // far from the road: untouched (fast exit)
+  if (dist >= flatWidth + blendWidth) return raw;
   const t = THREE.MathUtils.smoothstep(dist, flatWidth, flatWidth + blendWidth);
   return THREE.MathUtils.lerp(roadHeightAt(d), raw, t);
 }
@@ -55,11 +57,18 @@ export function createChunk(cx, cz) {
   const pos = geometry.attributes.position;
   const offsetX = cx * size;
   const offsetZ = cz * size;
+  const colors = new Float32Array(pos.count * 3);             // CHANGED: one RGB per vertex
+  const c = new THREE.Color();                                // CHANGED: scratch color, reused
   for (let i = 0; i < pos.count; i++) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
     pos.setY(i, heightAt(worldX, worldZ));
+    groundColorAt(worldZ, c);                                 // CHANGED
+    colors[i * 3] = c.r;                                      // CHANGED
+    colors[i * 3 + 1] = c.g;                                  // CHANGED
+    colors[i * 3 + 2] = c.b;                                  // CHANGED
   }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));   // CHANGED
 
   if (!CONFIG.chunk.flatShading) {
     setSeamlessNormals(geometry, offsetX, offsetZ);
@@ -100,7 +109,7 @@ export function createChunkManager(scene) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.abs(cx - carCx) > viewRadius || Math.abs(cz - carCz) > viewRadius) {
         scene.remove(mesh);
-        mesh.geometry.dispose();
+        mesh.geometry.dispose();   // also frees the color attribute
         chunks.delete(key);
       }
     }
