@@ -13,7 +13,8 @@ import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
 import { createEnvironment } from './environment.js';
 import { createWeather } from './weather.js';
-import { autopilot, driveAutopilot } from './autopilot.js';        // CHANGED
+import { autopilot, driveAutopilot } from './autopilot.js';
+import { startAudio, updateAudio } from './audio.js';              // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -30,6 +31,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
+
+// CHANGED: audio may only start after the first click or key press
+window.addEventListener('pointerdown', startAudio, { once: true });
+window.addEventListener('keydown', startAudio, { once: true });
 
 // 2. The player's car (the garage replaces it when settings change)
 let car = null;
@@ -76,6 +81,7 @@ setInterval(() => {
 }, 2000);
 
 const vehicle = createVehicle();
+const readout = { speed: 0 };                                        // CHANGED
 
 // FPS panel in the bottom-left corner
 const stats = new Stats();
@@ -98,13 +104,18 @@ const w = gui.addFolder('Weather');
 const weatherUI = { type: 'clear' };
 w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])
   .onChange((name) => weather.set(name));
-const a = gui.addFolder('Autopilot (P)');                            // CHANGED
-a.add(autopilot, 'on').listen();                                     // CHANGED: shows live state
-a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);                          // CHANGED
-a.add(CONFIG.autopilot, 'curveK', 0, 300);                           // CHANGED
-a.add(CONFIG.autopilot, 'kp', 0, 1);                                 // CHANGED
-a.add(CONFIG.autopilot, 'kd', 0, 0.5);                               // CHANGED
-a.add(CONFIG.autopilot, 'drift', 0, 2);                              // CHANGED
+const a = gui.addFolder('Autopilot (P)');
+a.add(autopilot, 'on').listen();
+a.add(readout, 'speed').listen();                                    // CHANGED
+a.add(autopilot, 'want').listen();                                   // CHANGED
+a.add(autopilot, 'curv').listen();                                   // CHANGED
+a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);
+a.add(CONFIG.autopilot, 'curveK', 0, 500);                           // CHANGED: wider range
+a.add(CONFIG.autopilot, 'kp', 0, 1);
+a.add(CONFIG.autopilot, 'kd', 0, 0.5);
+a.add(CONFIG.autopilot, 'drift', 0, 2);
+const au = gui.addFolder('Audio');                                   // CHANGED
+au.add(CONFIG.audio, 'master', 0, 1);                                // CHANGED
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -115,7 +126,7 @@ function frame(now) {
   last = now;
   input.update();
 
-  // CHANGED: steering or braking by the player switches autopilot off
+  // Steering or braking by the player switches autopilot off
   if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0)) {
     autopilot.on = false;
   }
@@ -127,6 +138,7 @@ function frame(now) {
         steer: input.steer,
       };
   updateVehicle(vehicle, controls, dt);
+  readout.speed = vehicle.speed;                                     // CHANGED
 
   car.position.z = -vehicle.d;
   car.position.x = roadX(vehicle.d) + vehicle.offset;
@@ -155,6 +167,7 @@ function frame(now) {
   for (const wheel of car.userData.wheels) wheel.rotation.x -= spin;
 
   env.update(dt);
+  updateAudio(vehicle.speed);                                        // CHANGED
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed));
   weather.update(dt);

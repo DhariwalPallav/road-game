@@ -20,12 +20,12 @@ export const CONFIG = {
   fovBoost: 15,      // extra degrees at top speed
   fovSpeedMax: 8,    // speed at which the full boost applies (matches moveSpeed for now)
 
-  noise: { seed: 1, frequency: 0.01, octaves: 4, lacunarity: 2, gain: 0.8 },
+  noise: { seed: 1, frequency: 0.01, octaves: 4, lacunarity: 2, gain: 0.45 },
   roadNoise: { frequency: 0.01, octaves: 2, lacunarity: 2, gain: 0.3 },
 
   patch: { size: 100, segments: 64, heightScale: 30, x: 70, z: -60 },
 
-  chunk: { size: 64, segments: 32, heightScale: 30, viewRadius: 3, flatShading: true },
+  chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: true },
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24, step: 2, lift: 0.08 },
 
@@ -48,9 +48,9 @@ export const CONFIG = {
   rideHeight: 0.05,    // metres the body sits above the wheel line
   },
 
-  time: {
-  start: 0.35,      // morning
-  dayLength: 180,   // seconds for one full day
+  time: { 
+    start: 0.35, 
+    dayLength: 600 
   },
 
   biomeNoise: { frequency: 0.002, octaves: 1, lacunarity: 2, gain: 0.5 },  // slow: features about 500 m wide
@@ -95,6 +95,14 @@ export const CONFIG = {
     speedGain: 1,      // how hard throttle chases the wanted speed
     drift: 0.6,        // metres of gentle sway inside the lane
   },
-  
+
+  audio: {
+    master: 0.5,        // overall volume, 0 to 1
+    engineBase: 45,     // engine pitch at standstill (Hz)
+    enginePitch: 2.2,   // extra Hz per m/s of speed
+    engineVol: 0.12,
+    windVol: 0.05,
+    windMaxSpeed: 25,   // speed (m/s) at which wind is loudest
+  },
 };
 

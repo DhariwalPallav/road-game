@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { curvatureAt } from './world/roadPath.js';
 
 const clamp = THREE.MathUtils.clamp;
-export const autopilot = { on: false };
+export const autopilot = { on: false, curv: 0, want: 0 };
 let clock = 0;
 
 window.addEventListener('keydown', (e) => {
@@ -23,6 +23,8 @@ export function driveAutopilot(v, dt) {
   const look = c.lookBase + Math.abs(v.speed) * c.lookTime;
   const curv = curvatureAt(v.d + look);
   const want = clamp(c.maxSpeed / (1 + curv * c.curveK), c.minSpeed, c.maxSpeed);
+  autopilot.curv = curv;
+  autopilot.want = want;
   const throttle = clamp((want - v.speed) * c.speedGain, 0, 1);
   const brake = clamp((v.speed - want - 1) * 0.2, 0, 1);
 
