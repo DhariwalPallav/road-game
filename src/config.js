@@ -72,5 +72,16 @@ export const CONFIG = {
     scaleMin: 0.7,
     scaleMax: 1.5,
   },
+
+  weather: {
+    box: 40,            // metres: particles live in a cube this wide around the camera
+    maxParticles: 2000,
+    types: {
+      clear: { fogNear: 30, fogFar: 200, count: 0,    speed: 0,  sway: 0,   size: 0.1,  color: 0xffffff },
+      fog:   { fogNear: 5,  fogFar: 70,  count: 0,    speed: 0,  sway: 0,   size: 0.1,  color: 0xffffff },
+      rain:  { fogNear: 20, fogFar: 120, count: 1500, speed: 25, sway: 0,   size: 0.12, color: 0xaec6dd },
+      snow:  { fogNear: 15, fogFar: 110, count: 1200, speed: 2.5, sway: 0.8, size: 0.25, color: 0xffffff },
+    },
+  },
 };
 

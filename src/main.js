@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import GUI from 'lil-gui';
-import Stats from 'stats.js';                                      // CHANGED
+import Stats from 'stats.js';
 import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
@@ -12,6 +12,7 @@ import { createCar, disposeCar } from './carFactory.js';
 import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
 import { createEnvironment } from './environment.js';
+import { createWeather } from './weather.js';                      // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -60,19 +61,21 @@ scene.background = new THREE.Color(CONFIG.skyColor);
 scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 
 const env = createEnvironment(scene, sun, ambient);
+const weather = createWeather(scene, camera);                      // CHANGED (after scene.fog exists)
 
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
 
-// TEMPORARY debug: prints GPU geometry count and triangle count every 2 seconds
+// TEMPORARY debug: prints draw calls, GPU geometry count and triangle count every 2 seconds
 setInterval(() => {
-  console.log('geometries:', renderer.info.memory.geometries,
+  console.log('draw calls:', renderer.info.render.calls,           // CHANGED
+              'geometries:', renderer.info.memory.geometries,
               'triangles:', renderer.info.render.triangles);
 }, 2000);
 
 const vehicle = createVehicle();
 
-// CHANGED: FPS panel in the bottom-left corner
+// FPS panel in the bottom-left corner
 const stats = new Stats();
 stats.dom.style.top = 'auto';
 stats.dom.style.bottom = '0';
@@ -89,12 +92,16 @@ f.add(CONFIG.vehicle, 'turnSmooth', 1, 20);
 const t = gui.addFolder('Time');
 t.add(env, 'time', 0, 1, 0.001).listen();
 t.add(CONFIG.time, 'dayLength', 10, 600);
+const w = gui.addFolder('Weather');                                // CHANGED
+const weatherUI = { type: 'clear' };                               // CHANGED
+w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])         // CHANGED
+  .onChange((name) => weather.set(name));                          // CHANGED
 
 // 4. Game loop with delta time
 let last = performance.now();
 
 function frame(now) {
-  stats.begin();                                                   // CHANGED
+  stats.begin();
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
   input.update();
@@ -134,9 +141,10 @@ function frame(now) {
   env.update(dt);
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed));
+  weather.update(dt);                                              // CHANGED (after the camera moved)
 
   renderer.render(scene, camera);
-  stats.end();                                                     // CHANGED
+  stats.end();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
