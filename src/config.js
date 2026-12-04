@@ -61,5 +61,16 @@ export const CONFIG = {
     blend: 0.25,     // noise range over which forest fades to desert (bigger = softer)
     yOffset: 10,     // noise sample row; change it to shuffle where biomes appear
   },
+
+  scenery: {
+    spacing: 8,         // metres between candidate spots (smaller = denser, slower)
+    roadClear: 10,      // nothing grows closer than this to the road centre
+    treeDensity: 0.7,   // chance a forest spot gets a tree
+    rockDensity: 0.25,  // chance a desert spot gets a rock
+    treeBiomeMax: 0.4,  // trees only where biomeAt is below this
+    rockBiomeMin: 0.6,  // rocks only where biomeAt is above this
+    scaleMin: 0.7,
+    scaleMax: 1.5,
+  },
 };
 

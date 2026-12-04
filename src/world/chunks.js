@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
 import { roadX } from './roadPath.js';
-import { groundColorAt } from './biomes.js';                 // CHANGED
+import { groundColorAt } from './biomes.js';
+import { createScenery } from './scenery.js';                 // CHANGED
 
 const fbm = createFbm(CONFIG.noise.seed);
 const material = new THREE.MeshStandardMaterial({
-  color: 0xffffff,                                            // CHANGED: white, so vertex colors show true
-  vertexColors: true,                                         // CHANGED
+  color: 0xffffff,
+  vertexColors: true,
   flatShading: CONFIG.chunk.flatShading,
 });
 
@@ -57,18 +58,18 @@ export function createChunk(cx, cz) {
   const pos = geometry.attributes.position;
   const offsetX = cx * size;
   const offsetZ = cz * size;
-  const colors = new Float32Array(pos.count * 3);             // CHANGED: one RGB per vertex
-  const c = new THREE.Color();                                // CHANGED: scratch color, reused
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
     pos.setY(i, heightAt(worldX, worldZ));
-    groundColorAt(worldZ, c);                                 // CHANGED
-    colors[i * 3] = c.r;                                      // CHANGED
-    colors[i * 3 + 1] = c.g;                                  // CHANGED
-    colors[i * 3 + 2] = c.b;                                  // CHANGED
+    groundColorAt(worldZ, c);
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));   // CHANGED
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   if (!CONFIG.chunk.flatShading) {
     setSeamlessNormals(geometry, offsetX, offsetZ);
@@ -76,6 +77,7 @@ export function createChunk(cx, cz) {
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(offsetX, 0, offsetZ);
+  for (const inst of createScenery(cx, cz, heightAt)) mesh.add(inst);   // CHANGED
   return mesh;
 }
 
@@ -109,7 +111,8 @@ export function createChunkManager(scene) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.abs(cx - carCx) > viewRadius || Math.abs(cz - carCz) > viewRadius) {
         scene.remove(mesh);
-        mesh.geometry.dispose();   // also frees the color attribute
+        mesh.geometry.dispose();   // terrain geometry (also frees the color attribute)
+        mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });   // CHANGED: per-chunk instance buffers only
         chunks.delete(key);
       }
     }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import GUI from 'lil-gui';
+import Stats from 'stats.js';                                      // CHANGED
 import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
@@ -10,7 +11,7 @@ import { createVehicle, updateVehicle } from './vehicle.js';
 import { createCar, disposeCar } from './carFactory.js';
 import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
-import { createEnvironment } from './environment.js';             // CHANGED
+import { createEnvironment } from './environment.js';
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -52,13 +53,13 @@ createGarage(garageState, (state) => {
 const sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.position.set(20, 40, 10);
 scene.add(sun);
-const ambient = new THREE.AmbientLight(0xffffff, 0.5);            // CHANGED: named, so we can dim it
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);
 scene.add(ambient);
 
 scene.background = new THREE.Color(CONFIG.skyColor);
 scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 
-const env = createEnvironment(scene, sun, ambient);               // CHANGED (after background and fog exist)
+const env = createEnvironment(scene, sun, ambient);
 
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
@@ -71,6 +72,12 @@ setInterval(() => {
 
 const vehicle = createVehicle();
 
+// CHANGED: FPS panel in the bottom-left corner
+const stats = new Stats();
+stats.dom.style.top = 'auto';
+stats.dom.style.bottom = '0';
+document.body.appendChild(stats.dom);
+
 // Live tuning sliders
 const gui = new GUI();
 const f = gui.addFolder('Vehicle');
@@ -79,14 +86,15 @@ f.add(CONFIG.vehicle, 'drag', 0.05, 1);
 f.add(CONFIG.vehicle, 'grip', 1, 20);
 f.add(CONFIG.vehicle, 'steerResponse', 10, 150);
 f.add(CONFIG.vehicle, 'turnSmooth', 1, 20);
-const t = gui.addFolder('Time');                                   // CHANGED
-t.add(env, 'time', 0, 1, 0.001).listen();                          // drag to scrub the day
+const t = gui.addFolder('Time');
+t.add(env, 'time', 0, 1, 0.001).listen();
 t.add(CONFIG.time, 'dayLength', 10, 600);
 
 // 4. Game loop with delta time
 let last = performance.now();
 
 function frame(now) {
+  stats.begin();                                                   // CHANGED
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
   input.update();
@@ -123,11 +131,12 @@ function frame(now) {
   const spin = (vehicle.speed / car.userData.wheelRadius) * dt;
   for (const wheel of car.userData.wheels) wheel.rotation.x -= spin;
 
-  env.update(dt);                                                  // CHANGED
+  env.update(dt);
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed));
 
   renderer.render(scene, camera);
+  stats.end();                                                     // CHANGED
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
