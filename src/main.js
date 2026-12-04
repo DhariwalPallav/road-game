@@ -144,6 +144,7 @@ function frame(now) {
   weather.update(dt);                                              // CHANGED (after the camera moved)
 
   renderer.render(scene, camera);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   stats.end();
   requestAnimationFrame(frame);
 }

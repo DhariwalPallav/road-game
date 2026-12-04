@@ -1,6 +1,19 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
+// Soft round dot drawn in code (no image file, so zero download size)
+function dotTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
 export function createWeather(scene, camera) {
   const W = CONFIG.weather;
   const half = W.box / 2;
@@ -12,7 +25,9 @@ export function createWeather(scene, camera) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setDrawRange(0, 0);   // draw none until a state asks for some
 
-  const mat = new THREE.PointsMaterial({ transparent: true, opacity: 0.8, depthWrite: false });
+  const mat = new THREE.PointsMaterial({
+  map: dotTexture(), transparent: true, opacity: 0.8, depthWrite: false,
+    });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;   // the box moves with the camera, so never cull it
   scene.add(points);
