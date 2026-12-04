@@ -12,7 +12,8 @@ import { createCar, disposeCar } from './carFactory.js';
 import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
 import { createEnvironment } from './environment.js';
-import { createWeather } from './weather.js';                      // CHANGED
+import { createWeather } from './weather.js';
+import { autopilot, driveAutopilot } from './autopilot.js';        // CHANGED
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -27,6 +28,7 @@ camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 // 2. The player's car (the garage replaces it when settings change)
@@ -61,14 +63,14 @@ scene.background = new THREE.Color(CONFIG.skyColor);
 scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 
 const env = createEnvironment(scene, sun, ambient);
-const weather = createWeather(scene, camera);                      // CHANGED (after scene.fog exists)
+const weather = createWeather(scene, camera);
 
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
 
 // TEMPORARY debug: prints draw calls, GPU geometry count and triangle count every 2 seconds
 setInterval(() => {
-  console.log('draw calls:', renderer.info.render.calls,           // CHANGED
+  console.log('draw calls:', renderer.info.render.calls,
               'geometries:', renderer.info.memory.geometries,
               'triangles:', renderer.info.render.triangles);
 }, 2000);
@@ -92,10 +94,17 @@ f.add(CONFIG.vehicle, 'turnSmooth', 1, 20);
 const t = gui.addFolder('Time');
 t.add(env, 'time', 0, 1, 0.001).listen();
 t.add(CONFIG.time, 'dayLength', 10, 600);
-const w = gui.addFolder('Weather');                                // CHANGED
-const weatherUI = { type: 'clear' };                               // CHANGED
-w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])         // CHANGED
-  .onChange((name) => weather.set(name));                          // CHANGED
+const w = gui.addFolder('Weather');
+const weatherUI = { type: 'clear' };
+w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])
+  .onChange((name) => weather.set(name));
+const a = gui.addFolder('Autopilot (P)');                            // CHANGED
+a.add(autopilot, 'on').listen();                                     // CHANGED: shows live state
+a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);                          // CHANGED
+a.add(CONFIG.autopilot, 'curveK', 0, 300);                           // CHANGED
+a.add(CONFIG.autopilot, 'kp', 0, 1);                                 // CHANGED
+a.add(CONFIG.autopilot, 'kd', 0, 0.5);                               // CHANGED
+a.add(CONFIG.autopilot, 'drift', 0, 2);                              // CHANGED
 
 // 4. Game loop with delta time
 let last = performance.now();
@@ -106,11 +115,18 @@ function frame(now) {
   last = now;
   input.update();
 
-  updateVehicle(vehicle, {
-    throttle: Math.max(0, input.throttle),
-    brake: Math.max(0, -input.throttle),
-    steer: input.steer,
-  }, dt);
+  // CHANGED: steering or braking by the player switches autopilot off
+  if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0)) {
+    autopilot.on = false;
+  }
+  const controls = autopilot.on
+    ? driveAutopilot(vehicle, dt)
+    : {
+        throttle: Math.max(0, input.throttle),
+        brake: Math.max(0, -input.throttle),
+        steer: input.steer,
+      };
+  updateVehicle(vehicle, controls, dt);
 
   car.position.z = -vehicle.d;
   car.position.x = roadX(vehicle.d) + vehicle.offset;
@@ -141,10 +157,9 @@ function frame(now) {
   env.update(dt);
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed));
-  weather.update(dt);                                              // CHANGED (after the camera moved)
+  weather.update(dt);
 
   renderer.render(scene, camera);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   stats.end();
   requestAnimationFrame(frame);
 }

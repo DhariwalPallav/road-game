@@ -83,5 +83,18 @@ export const CONFIG = {
       snow:  { fogNear: 15, fogFar: 110, count: 1200, speed: 2.5, sway: 0.8, size: 0.25, color: 0xffffff },
     },
   },
+
+  autopilot: {
+    maxSpeed: 18,      // cruising speed on straights (m/s)
+    minSpeed: 8,       // slowest it will go in a bend
+    kp: 0.2,           // push back against distance from the lane target
+    kd: 0.1,           // damping: push back against sideways speed
+    lookBase: 10,      // metres ahead to read the road at standstill
+    lookTime: 1.5,     // extra look-ahead per m/s of speed (seconds)
+    curveK: 80,        // how strongly bends slow the car (bigger = slows more)
+    speedGain: 1,      // how hard throttle chases the wanted speed
+    drift: 0.6,        // metres of gentle sway inside the lane
+  },
+  
 };
 
