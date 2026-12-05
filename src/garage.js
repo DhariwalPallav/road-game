@@ -1,6 +1,7 @@
-// A small DOM panel (top-left). Press G to hide or show it.
+// A small DOM panel (top-left). Press G to hide or show it. Only visible while the menu is open.
 export function createGarage(state, onChange) {
   const panel = document.createElement('div');
+  panel.id = 'garage';                                             // NEW
   panel.style.cssText =
     'position:fixed;left:12px;top:12px;padding:12px;background:rgba(0,0,0,.6);' +
     'color:#fff;font:14px sans-serif;border-radius:8px;display:flex;' +

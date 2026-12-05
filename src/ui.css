@@ -76,3 +76,6 @@ canvas { display: block; }
 #fs-btn:hover { background: rgba(255,255,255,.28); }
 
 canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+#garage { z-index: 2100; }                       /* above the menu layer, so it stays clickable */
+body.playing #garage { display: none !important; } /* hidden while driving */

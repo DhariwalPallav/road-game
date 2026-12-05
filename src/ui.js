@@ -1,7 +1,7 @@
 import './ui.css';
 import { CONFIG } from './config.js';
 import { quality, applyQuality } from './quality.js';
-import { gameplayStart, gameplayStop } from './sdk.js';            // NEW
+import { gameplayStart, gameplayStop } from './sdk.js';
 
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
@@ -60,13 +60,14 @@ export function createUI(renderer) {
   });
 
   let started = false;
-  function setPaused(p, report = true) {                           // CHANGED: new argument
+  function setPaused(p, report = true) {
     ui.paused = p;
     menu.classList.toggle('hidden', !p);
     pauseBtn.classList.toggle('hidden', p);
+    document.body.classList.toggle('playing', !p);                 // NEW: lets CSS hide the garage
     if (p && started) playBtn.textContent = 'RESUME';
     document.activeElement?.blur();
-    if (report) (p ? gameplayStop : gameplayStart)();              // NEW: tell the portal
+    if (report) (p ? gameplayStop : gameplayStart)();
   }
 
   playBtn.addEventListener('click', () => { started = true; setPaused(false); });
@@ -78,7 +79,7 @@ export function createUI(renderer) {
   // Leaving the tab pauses the game. CrazyGames tracks tab switches itself,
   // so we do NOT report this one.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && started && !ui.paused) setPaused(true, false);  // CHANGED
+    if (document.hidden && started && !ui.paused) setPaused(true, false);
   });
 
   setPaused(true); // game starts on the menu
