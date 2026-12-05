@@ -1,6 +1,7 @@
 import './ui.css';
 import { CONFIG } from './config.js';
 import { quality, applyQuality } from './quality.js';
+import { gameplayStart, gameplayStop } from './sdk.js';            // NEW
 
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
@@ -59,12 +60,13 @@ export function createUI(renderer) {
   });
 
   let started = false;
-  function setPaused(p) {
+  function setPaused(p, report = true) {                           // CHANGED: new argument
     ui.paused = p;
     menu.classList.toggle('hidden', !p);
     pauseBtn.classList.toggle('hidden', p);
     if (p && started) playBtn.textContent = 'RESUME';
     document.activeElement?.blur();
+    if (report) (p ? gameplayStop : gameplayStart)();              // NEW: tell the portal
   }
 
   playBtn.addEventListener('click', () => { started = true; setPaused(false); });
@@ -73,9 +75,10 @@ export function createUI(renderer) {
     if (e.key === 'Escape' && started) setPaused(!ui.paused);
   });
 
-  // NEW: leaving the tab pauses the game, so you return to the menu, not a moving car
+  // Leaving the tab pauses the game. CrazyGames tracks tab switches itself,
+  // so we do NOT report this one.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && started && !ui.paused) setPaused(true);
+    if (document.hidden && started && !ui.paused) setPaused(true, false);  // CHANGED
   });
 
   setPaused(true); // game starts on the menu
