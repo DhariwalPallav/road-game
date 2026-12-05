@@ -13,8 +13,12 @@ import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
 import { createEnvironment } from './environment.js';
 import { createWeather } from './weather.js';
-import { autopilot, driveAutopilot } from './autopilot.js';       // CHANGED: driveAutopilot is back
+import { autopilot, driveAutopilot } from './autopilot.js';
 import { startAudio, updateAudio } from './audio.js';
+import { ui, createUI } from './ui.js';
+import { loadQuality, applyQuality } from './quality.js';
+
+const DEBUG = new URLSearchParams(location.search).has('debug');   // NEW
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -28,12 +32,22 @@ camera.position.set(0, 2, 6);
 camera.lookAt(0, 0, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+loadQuality();
+applyQuality(renderer);
 document.body.appendChild(renderer.domElement);
+
+// Keep canvas and camera shape in sync with the window
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
 
 window.addEventListener('pointerdown', startAudio, { once: true });
 window.addEventListener('keydown', startAudio, { once: true });
+
+createUI(renderer);
 
 // 2. The player's car (the garage replaces it when settings change)
 let car = null;
@@ -72,64 +86,81 @@ const weather = createWeather(scene, camera);
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
 
-// TEMPORARY debug (remove before Week 4 ends)
-setInterval(() => {
-  console.log('draw calls:', renderer.info.render.calls,
-              'geometries:', renderer.info.memory.geometries,
-              'triangles:', renderer.info.render.triangles);
-}, 2000);
-
 // Start on the road, facing along it (yaw = -atan(road slope))
 const startYaw = -Math.atan(roadX(1) - roadX(0));
 const vehicle = createVehicle(roadX(0), 0, startYaw);
 const readout = { speed: 0 };
 
-const stats = new Stats();
-stats.dom.style.top = 'auto';
-stats.dom.style.bottom = '0';
-document.body.appendChild(stats.dom);
+// NEW: dev tools exist only with ?debug in the URL
+let stats = null;
+if (DEBUG) {
+  stats = new Stats();
+  stats.dom.style.top = 'auto';
+  stats.dom.style.bottom = '0';
+  document.body.appendChild(stats.dom);
 
-// Live tuning sliders
-const gui = new GUI();
-const f = gui.addFolder('Vehicle');
-f.add(CONFIG.vehicle, 'accel', 5, 60);
-f.add(CONFIG.vehicle, 'drag', 0.05, 1);
-f.add(CONFIG.vehicle, 'wheelBase', 1.5, 4);
-f.add(CONFIG.vehicle, 'steerLow', 0.2, 1);
-f.add(CONFIG.vehicle, 'steerHigh', 0.02, 0.5);
-f.add(CONFIG.vehicle, 'steerFalloffSpeed', 5, 50);
-f.add(CONFIG.vehicle, 'steerRate', 1, 20);
-const t = gui.addFolder('Time');
-t.add(env, 'time', 0, 1, 0.001).listen();
-t.add(CONFIG.time, 'dayLength', 10, 600);
-const w = gui.addFolder('Weather');
-const weatherUI = { type: 'clear' };
-w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])
-  .onChange((name) => weather.set(name));
-const a = gui.addFolder('Autopilot (P)');
-a.add(autopilot, 'on').listen();
-a.add(readout, 'speed').listen();
-a.add(autopilot, 'want').listen();
-a.add(autopilot, 'curv').listen();
-a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);
-a.add(CONFIG.autopilot, 'curveK', 0, 500);
-a.add(CONFIG.autopilot, 'steerGain', 0.5, 5);                      // CHANGED: replaces kp and kd
-a.add(CONFIG.autopilot, 'lookBase', 4, 30);                        // NEW
-a.add(CONFIG.autopilot, 'lookTime', 0, 3);                         // NEW
-a.add(CONFIG.autopilot, 'drift', 0, 2);
-const au = gui.addFolder('Audio');
-au.add(CONFIG.audio, 'master', 0, 1);
+  // Draw-call / leak check every 2 seconds (replaces the old always-on timer)
+  setInterval(() => {
+    console.log('draw calls:', renderer.info.render.calls,
+                'geometries:', renderer.info.memory.geometries,
+                'triangles:', renderer.info.render.triangles);
+  }, 2000);
+
+  // Live tuning sliders
+  const gui = new GUI();
+  const f = gui.addFolder('Vehicle');
+  f.add(CONFIG.vehicle, 'accel', 5, 60);
+  f.add(CONFIG.vehicle, 'drag', 0.05, 1);
+  f.add(CONFIG.vehicle, 'wheelBase', 1.5, 4);
+  f.add(CONFIG.vehicle, 'steerLow', 0.2, 1);
+  f.add(CONFIG.vehicle, 'steerHigh', 0.02, 0.5);
+  f.add(CONFIG.vehicle, 'steerFalloffSpeed', 5, 50);
+  f.add(CONFIG.vehicle, 'steerRate', 1, 20);
+  const t = gui.addFolder('Time');
+  t.add(env, 'time', 0, 1, 0.001).listen();
+  t.add(CONFIG.time, 'dayLength', 10, 600);
+  const w = gui.addFolder('Weather');
+  const weatherUI = { type: 'clear' };
+  w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])
+    .onChange((name) => weather.set(name));
+  const a = gui.addFolder('Autopilot (P)');
+  a.add(autopilot, 'on').listen();
+  a.add(readout, 'speed').listen();
+  a.add(autopilot, 'want').listen();
+  a.add(autopilot, 'curv').listen();
+  a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);
+  a.add(CONFIG.autopilot, 'curveK', 0, 500);
+  a.add(CONFIG.autopilot, 'steerGain', 0.5, 5);
+  a.add(CONFIG.autopilot, 'lookBase', 4, 30);
+  a.add(CONFIG.autopilot, 'lookTime', 0, 3);
+  a.add(CONFIG.autopilot, 'drift', 0, 2);
+  const au = gui.addFolder('Audio');
+  au.add(CONFIG.audio, 'master', 0, 1);
+}
 
 // 4. Game loop with delta time
 let last = performance.now();
+let warmup = 60; // frames to run normally even while the menu is showing
 
 function frame(now) {
-  stats.begin();
+  stats?.begin();                                                  // CHANGED
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
+
+  // Freeze the simulation while paused, but only AFTER the warm-up,
+  // so the world, ground and camera exist behind the menu.
+  if (ui.paused && warmup <= 0) {
+    updateAudio(0);
+    renderer.render(scene, camera);
+    stats?.end();                                                  // CHANGED
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (warmup > 0) warmup--;
+
   input.update();
 
-  // CHANGED: autopilot is back. Steering or braking by the player switches it off.
+  // Autopilot: steering or braking by the player switches it off.
   if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0)) {
     autopilot.on = false;
   }
@@ -175,7 +206,7 @@ function frame(now) {
   weather.update(dt);
 
   renderer.render(scene, camera);
-  stats.end();
+  stats?.end();                                                    // CHANGED
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

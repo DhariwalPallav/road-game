@@ -1,1 +1,20 @@
-body { margin: 0; overflow: hidden; }
+/* body { margin: 0; overflow: hidden; } */
+#menu {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 15, 25, 0.55);
+  font-family: system-ui, sans-serif; color: #fff;
+}
+#menu .panel {
+  display: flex; flex-direction: column; gap: 14px; align-items: center;
+  padding: 28px 40px; border-radius: 16px; background: rgba(20, 28, 40, 0.85);
+}
+#menu h1 { margin: 0; font-weight: 600; }
+#menu p { margin: 0; opacity: 0.8; }
+#menu .hint { font-size: 13px; opacity: 0.6; }
+#play-btn { padding: 10px 36px; font-size: 18px; border: 0; border-radius: 10px; cursor: pointer; }
+#pause-btn {
+  position: fixed; top: 12px; right: 12px; z-index: 1500;
+  width: 44px; height: 44px; border: 0; border-radius: 10px; cursor: pointer; opacity: 0.7;
+}
+.hidden { display: none !important; }
