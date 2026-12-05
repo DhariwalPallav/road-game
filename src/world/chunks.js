@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
 import { roadX } from './roadPath.js';
 import { groundColorAt } from './biomes.js';
-import { createScenery } from './scenery.js';                 // CHANGED
+import { createScenery } from './scenery.js';
 
 const fbm = createFbm(CONFIG.noise.seed);
 const material = new THREE.MeshStandardMaterial({
@@ -32,6 +32,14 @@ export function heightAt(x, z) {
   if (dist >= flatWidth + blendWidth) return raw;
   const t = THREE.MathUtils.smoothstep(dist, flatWidth, flatWidth + blendWidth);
   return THREE.MathUtils.lerp(roadHeightAt(d), raw, t);
+}
+
+// NEW: how far the terrain MESH dips under the road (full dip under the road, fading out by flatWidth).
+// Only the visible mesh uses this. heightAt (car, camera, trees) stays unchanged.
+function terrainDip(x, z) {
+  const { width, flatWidth, sink } = CONFIG.road;
+  const dist = Math.abs(x - roadX(-z));
+  return sink * (1 - THREE.MathUtils.smoothstep(dist, width / 2 + 1, flatWidth));
 }
 
 // Smooth normals from the height function itself, so chunk edges always agree.
@@ -63,7 +71,7 @@ export function createChunk(cx, cz) {
   for (let i = 0; i < pos.count; i++) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
-    pos.setY(i, heightAt(worldX, worldZ));
+    pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));   // CHANGED: minus the dip
     groundColorAt(worldZ, c);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
@@ -77,7 +85,7 @@ export function createChunk(cx, cz) {
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(offsetX, 0, offsetZ);
-  for (const inst of createScenery(cx, cz, heightAt)) mesh.add(inst);   // CHANGED
+  for (const inst of createScenery(cx, cz, heightAt)) mesh.add(inst);
   return mesh;
 }
 
@@ -111,8 +119,8 @@ export function createChunkManager(scene) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.abs(cx - carCx) > viewRadius || Math.abs(cz - carCz) > viewRadius) {
         scene.remove(mesh);
-        mesh.geometry.dispose();   // terrain geometry (also frees the color attribute)
-        mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });   // CHANGED: per-chunk instance buffers only
+        mesh.geometry.dispose();
+        mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
         chunks.delete(key);
       }
     }

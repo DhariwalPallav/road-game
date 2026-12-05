@@ -43,13 +43,22 @@ export function createCar(type = 'hatchback', opts = {}) {
 
   const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, p.wheelWidth, 12);
   wheelGeo.rotateZ(Math.PI / 2);
-  car.userData.wheels = [];
+  car.userData.wheels = [];        // the meshes that SPIN
+  car.userData.frontPivots = [];   // NEW: the groups that STEER
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
+      // NEW: the pivot sits where the wheel used to sit
+      const pivot = new THREE.Group();
+      pivot.position.set(sx * p.width / 2, wheelR, sz * (p.length / 2 - 0.7));
+      car.add(pivot);
+
+      // CHANGED: the wheel mesh now lives inside the pivot, at its centre
       const wheel = new THREE.Mesh(wheelGeo, wheelMat);
-      wheel.position.set(sx * p.width / 2, wheelR, sz * (p.length / 2 - 0.7));
-      car.add(wheel);
+      pivot.add(wheel);
       car.userData.wheels.push(wheel);
+
+      // NEW: the front of the car is -z, so sz = -1 means a front wheel
+      if (sz === -1) car.userData.frontPivots.push(pivot);
     }
   }
   car.userData.wheelRadius = wheelR;     // scaled radius, so spin speed stays correct

@@ -8,13 +8,14 @@ export const CONFIG = {
   fogNear: 30,           // fog starts here (world units)
   fogFar: 200,           // fully fogged here
 
-  camOffsetX: 0,     // camera position relative to the cube
+  camOffsetX: 0,     // camera position relative to the car (in the car's own frame)
   camOffsetY: 2,
   camOffsetZ: 6,
   camDamping: 5,     // higher = stiffer follow, lower = floatier
+  camYawDamping: 3,  // NEW: how fast the camera swings behind a turning car (lower = lazier)
   camClearance: 2.5,   // desired camera height above the ground (metres)
   camSafeY: 0.6,       // hard minimum above the ground, last-resort clamp
-  camLookAhead: 8,     // camera looks this many metres ahead of the cube
+  camLookAhead: 8,     // camera looks this many metres ahead of the car
 
   fovBase: 60,       // degrees at standstill
   fovBoost: 15,      // extra degrees at top speed
@@ -27,18 +28,20 @@ export const CONFIG = {
 
   chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: true },
 
-  road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 6, blendWidth: 24, step: 2, lift: 0.08 },
+  road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05 },
 
   vehicle: {
     accel: 12,          // m/s² added by full throttle
     brakePower: 40,     // m/s² removed by full brake
-    drag: 0.4,         // fraction of speed lost per second
-    steerResponse: 60,  // how hard steering pushes sideways
-    steerSpeedRef: 10,  // speed at which steering reaches full strength
-    grip: 6,            // higher = crisper turns, lower = slidey
-    turnSmooth: 8,   // how quickly the car's heading follows its direction of travel
+    drag: 0.4,          // fraction of speed lost per second
     reverseAccel: 8,    // m/s² when reversing
     maxReverse: 8,      // top reverse speed (m/s)
+    wheelBase: 2.6,     // NEW: metres between front and rear axle
+    steerLow: 0.6,      // NEW: max wheel angle (radians) at standstill (~34°)
+    steerHigh: 0.12,    // NEW: max wheel angle at high speed (~7°)
+    steerFalloffSpeed: 25, // NEW: speed (m/s) at which the angle reaches steerHigh
+    steerRate: 6,       // NEW: how fast wheels move to the target angle
+    pitchSmooth: 8,     // NEW: replaces turnSmooth, used for body tilt
   },
 
   garage: {
@@ -87,11 +90,10 @@ export const CONFIG = {
   autopilot: {
     maxSpeed: 18,      // cruising speed on straights (m/s)
     minSpeed: 8,       // slowest it will go in a bend
-    kp: 0.2,           // push back against distance from the lane target
-    kd: 0.1,           // damping: push back against sideways speed
-    lookBase: 10,      // metres ahead to read the road at standstill
-    lookTime: 1.5,     // extra look-ahead per m/s of speed (seconds)
-    curveK: 80,        // how strongly bends slow the car (bigger = slows more)
+    steerGain: 2,      // NEW: steering per radian of error (replaces kp and kd)
+    lookBase: 10,      // metres ahead to aim at standstill
+    lookTime: 1.5,     // extra look-ahead per m/s of speed
+    curveK: 80,        // how strongly bends slow the car
     speedGain: 1,      // how hard throttle chases the wanted speed
     drift: 0.6,        // metres of gentle sway inside the lane
   },

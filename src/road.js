@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { pointAt, roadX } from './world/roadPath.js';
-import { roadHeightAt } from './world/chunks.js';
+import { heightAt } from './world/chunks.js';          // CHANGED: heightAt instead of roadHeightAt
 
 const material = new THREE.MeshStandardMaterial({
   color: 0x3d3d45,
@@ -19,13 +19,16 @@ function buildSegment(index) {
   for (let j = 0; j <= steps; j++) {
     const d = index * segmentLength + j * step;
     const c = pointAt(d);                              // road centre
-    const y = roadHeightAt(d) + lift;
     const slope = (roadX(d + 1) - roadX(d - 1)) / 2;   // how fast the road drifts sideways
     const len = Math.hypot(1, slope);
     const px = 1 / len;                                // unit vector pointing to the road's right
     const pz = slope / len;
-    positions.push(c.x - px * half, y, c.z - pz * half);   // left vertex
-    positions.push(c.x + px * half, y, c.z + pz * half);   // right vertex
+
+    // CHANGED: each edge vertex gets the terrain height at ITS OWN position
+    const lx = c.x - px * half, lz = c.z - pz * half;  // left vertex
+    const rx = c.x + px * half, rz = c.z + pz * half;  // right vertex
+    positions.push(lx, heightAt(lx, lz) + lift, lz);
+    positions.push(rx, heightAt(rx, rz) + lift, rz);
   }
 
   for (let j = 0; j < steps; j++) {
