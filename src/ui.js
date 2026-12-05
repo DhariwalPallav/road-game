@@ -11,7 +11,7 @@ export function createUI(renderer) {
   menu.id = 'menu';
   menu.innerHTML = `
     <div class="panel">
-      <h1>Road Game</h1>
+      <h1>Low Poly Highway</h1>
       <p class="tagline">Chill by default.</p>
       <button id="play-btn">PLAY</button>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
@@ -64,7 +64,7 @@ export function createUI(renderer) {
     ui.paused = p;
     menu.classList.toggle('hidden', !p);
     pauseBtn.classList.toggle('hidden', p);
-    document.body.classList.toggle('playing', !p);                 // NEW: lets CSS hide the garage
+    document.body.classList.toggle('playing', !p);
     if (p && started) playBtn.textContent = 'RESUME';
     document.activeElement?.blur();
     if (report) (p ? gameplayStop : gameplayStart)();

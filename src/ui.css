@@ -79,3 +79,5 @@ canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
 
 #garage { z-index: 2100; }                       /* above the menu layer, so it stays clickable */
 body.playing #garage { display: none !important; } /* hidden while driving */
+
+#menu h1 { font-size: 26px; text-align: center; line-height: 1.25; }
