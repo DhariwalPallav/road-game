@@ -8,15 +8,17 @@ import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
 import { roadX } from './world/roadPath.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
-import { createCar, disposeCar } from './carFactory.js';
+import { createCar, disposeCar, setCarLights } from './carFactory.js';
 import { createGarage } from './garage.js';
 import { loadGarage, saveGarage } from './save.js';
 import { createEnvironment } from './environment.js';
 import { createWeather } from './weather.js';
 import { autopilot, driveAutopilot } from './autopilot.js';
+import { cruise, updateCruise, cruiseControls } from './cruise.js';
 import { startAudio, updateAudio } from './audio.js';
 import { ui, createUI } from './ui.js';
 import { loadQuality, applyQuality } from './quality.js';
+import { createHud } from './hud.js';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');   // NEW
 
@@ -47,7 +49,40 @@ window.addEventListener('resize', () => {
 window.addEventListener('pointerdown', startAudio, { once: true });
 window.addEventListener('keydown', startAudio, { once: true });
 
-createUI(renderer);
+// Light, sky, fog, environment and weather come BEFORE createUI,
+// because the menu needs `env` and `weather`.
+const sun = new THREE.DirectionalLight(0xffffff, 3);
+sun.position.set(20, 40, 10);
+scene.add(sun);
+const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+scene.add(ambient);
+
+scene.background = new THREE.Color(CONFIG.skyColor);
+scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
+
+const env = createEnvironment(scene, sun, ambient);
+const weather = createWeather(scene, camera);
+
+// ONE shared weather state, used by the menu AND the debug panel
+const weatherState = { type: 'clear' };
+function setWeather(name) {
+  weatherState.type = name;
+  weather.set(name);
+}
+
+// The menu receives the parts of the game it controls.
+// createUI must still run BEFORE createGarage (it makes the garage slot).
+createUI(renderer, { env, weatherState, setWeather });
+const updateHud = createHud();
+
+// Headlights have three modes. L cycles AUTO -> ON -> OFF -> AUTO.
+// Both lines are declared BEFORE setCar, which reads headsNow.
+let lightMode = 'auto';   // 'auto' | 'on' | 'off'
+let headsNow = false;     // are the beams on right now? (recomputed every frame)
+const NEXT_MODE = { auto: 'on', on: 'off', off: 'auto' };
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyL' && !e.repeat && !ui.paused) lightMode = NEXT_MODE[lightMode];
+});
 
 // 2. The player's car (the garage replaces it when settings change)
 let car = null;
@@ -60,6 +95,7 @@ function setCar(opts) {
     disposeCar(car);
   }
   car = next;
+  setCarLights(car, headsNow, false);     // a new car keeps the light state
   scene.add(car);
 }
 
@@ -69,19 +105,6 @@ createGarage(garageState, (state) => {
   saveGarage(state);
   setCar(state);
 });
-
-// 3. Light, sky, fog
-const sun = new THREE.DirectionalLight(0xffffff, 3);
-sun.position.set(20, 40, 10);
-scene.add(sun);
-const ambient = new THREE.AmbientLight(0xffffff, 0.5);
-scene.add(ambient);
-
-scene.background = new THREE.Color(CONFIG.skyColor);
-scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
-
-const env = createEnvironment(scene, sun, ambient);
-const weather = createWeather(scene, camera);
 
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
@@ -116,24 +139,51 @@ if (DEBUG) {
   f.add(CONFIG.vehicle, 'steerHigh', 0.02, 0.5);
   f.add(CONFIG.vehicle, 'steerFalloffSpeed', 5, 50);
   f.add(CONFIG.vehicle, 'steerRate', 1, 20);
+  f.add(CONFIG.vehicle, 'handbrakePower', 5, 80);
+  f.add(CONFIG.vehicle, 'handbrakeTurnBoost', 1, 3);
+  const lt = gui.addFolder('Lights');
+  lt.add(CONFIG.lights, 'headOn', 0, 10);
+  lt.add(CONFIG.lights, 'tailIdle', 0, 2);
+  lt.add(CONFIG.lights, 'tailOn', 0, 5);
+  lt.add(CONFIG.lights, 'brake', 0, 10);
+  lt.add(CONFIG.lights, 'autoDarkness', 0, 1);
+  const bm = lt.addFolder('Beam');
+  bm.add(CONFIG.lights.beam, 'intensity', 0, 2000);
+  bm.add(CONFIG.lights.beam, 'distance', 10, 150);
+  bm.add(CONFIG.lights.beam, 'angle', 0.1, 1.2);
+  bm.add(CONFIG.lights.beam, 'penumbra', 0, 1);
+  bm.add(CONFIG.lights.beam, 'aim', 5, 60);
   const t = gui.addFolder('Time');
   t.add(env, 'time', 0, 1, 0.001).listen();
+  t.add(env, 'darkness').listen();
+  t.add(env, 'cycle').listen();
   t.add(CONFIG.time, 'dayLength', 10, 600);
   const w = gui.addFolder('Weather');
-  const weatherUI = { type: 'clear' };
-  w.add(weatherUI, 'type', ['clear', 'fog', 'rain', 'snow'])
+  // Uses the shared weatherState; .listen() follows menu changes
+  w.add(weatherState, 'type', ['clear', 'fog', 'rain', 'snow'])
+    .listen()
     .onChange((name) => weather.set(name));
   const a = gui.addFolder('Autopilot (P)');
   a.add(autopilot, 'on').listen();
   a.add(readout, 'speed').listen();
   a.add(autopilot, 'want').listen();
   a.add(autopilot, 'curv').listen();
-  a.add(CONFIG.autopilot, 'maxSpeed', 5, 30);
+  // The autopilot's top speed is cruise.target (see the Cruise folder).
   a.add(CONFIG.autopilot, 'curveK', 0, 500);
   a.add(CONFIG.autopilot, 'steerGain', 0.5, 5);
   a.add(CONFIG.autopilot, 'lookBase', 4, 30);
   a.add(CONFIG.autopilot, 'lookTime', 0, 3);
   a.add(CONFIG.autopilot, 'drift', 0, 2);
+  a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);                       // STEP 9 NEW
+  a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);                  // STEP 9 NEW
+  a.add(CONFIG.autopilot, 'brakeRate', 0.5, 10);                     // STEP 9 NEW
+  a.add(CONFIG.autopilot, 'preview', 0, 4);                          // STEP 9 NEW
+  const cr = gui.addFolder('Cruise (C, Q/E)');
+  cr.add(cruise, 'on').listen();
+  cr.add(cruise, 'target', 5, 28).listen();
+  cr.add(CONFIG.cruise, 'step', 0.5, 5);
+  cr.add(CONFIG.cruise, 'gain', 0.1, 2);
+  cr.add(CONFIG.cruise, 'overspeed', 0, 6);
   const au = gui.addFolder('Audio');
   au.add(CONFIG.audio, 'master', 0, 1);
 }
@@ -159,20 +209,41 @@ function frame(now) {
   if (warmup > 0) warmup--;
 
   input.update();
+  updateCruise(vehicle.speed, input);
 
-  // Autopilot: steering or braking by the player switches it off.
-  if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0)) {
+  // Autopilot: steering, braking or the handbrake by the player switches it off.
+  if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0 || input.handbrake)) {
     autopilot.on = false;
   }
-  const controls = autopilot.on
-    ? driveAutopilot(vehicle, dt)
-    : {
-        throttle: Math.max(0, input.throttle),
-        brake: Math.max(0, -input.throttle),
-        steer: input.steer,
-      };
+
+  // Three ways to build the controls
+  let controls;
+  if (autopilot.on) {
+    controls = driveAutopilot(vehicle, dt, cruise.target);         // autopilot speed = set speed
+  } else {
+    controls = {
+      throttle: Math.max(0, input.throttle),
+      brake: Math.max(0, -input.throttle),
+      steer: input.steer,
+      handbrake: input.handbrake,
+    };
+    if (cruise.on) {                                               // cruise adds to, never replaces, the player
+      const cc = cruiseControls(vehicle.speed, input);
+      controls.throttle = Math.max(controls.throttle, cc.throttle);
+      controls.brake = Math.max(controls.brake, cc.brake);
+    }
+  }
   updateVehicle(vehicle, controls, dt);
   readout.speed = vehicle.speed;
+
+  // Decide whether the beams are on, THEN apply lights and update the HUD
+  headsNow = lightMode === 'on' ||
+             (lightMode === 'auto' && env.darkness > CONFIG.lights.autoDarkness);
+  // STEP 9 CHANGED: 0.05 instead of 0 so a tiny autopilot brake doesn't flicker the brake lights
+  const braking = vehicle.speed > 0.5 && (controls.brake > 0.05 || !!controls.handbrake);
+  setCarLights(car, headsNow, braking);
+  const setMode = autopilot.on ? 'autopilot' : (cruise.on ? 'cruise' : '');
+  updateHud(vehicle.speed, lightMode, headsNow, setMode, cruise.target);
 
   car.position.x = vehicle.x;
   car.position.z = vehicle.z;
@@ -206,7 +277,7 @@ function frame(now) {
   weather.update(dt);
 
   renderer.render(scene, camera);
-  stats?.end();                                                    // CHANGED
+  stats?.end();                                                  // CHANGED
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

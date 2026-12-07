@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 
 export const CAR_TYPES = {
   hatchback: {
@@ -41,6 +42,38 @@ export function createCar(type = 'hatchback', opts = {}) {
     car.add(wing);
   }
 
+  // Lamps. Front of the car is -z, rear is +z.
+  // Each lamp type has its OWN material, so brightening a lamp never glows the body.
+  const lc = CONFIG.lights;
+  const lampGeo = new THREE.BoxGeometry(0.34, 0.14, 0.06);
+  const headMat = new THREE.MeshStandardMaterial({
+    color: 0xdddddd, emissive: 0xfff2cc, emissiveIntensity: 0 });
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: 0x330000, emissive: 0xff1a1a, emissiveIntensity: lc.tailIdle });
+  const lampY = bodyY + p.height * 0.6;
+  for (const sx of [-1, 1]) {
+    const lampX = sx * (p.width / 2 - 0.3);
+    const head = new THREE.Mesh(lampGeo, headMat);
+    head.position.set(lampX, lampY, -p.length / 2 - 0.02);   // sticks out 0.05 m: no z-fighting
+    const tail = new THREE.Mesh(lampGeo, tailMat);
+    tail.position.set(lampX, lampY, p.length / 2 + 0.02);
+    car.add(head, tail);
+  }
+  car.userData.headMat = headMat;
+  car.userData.tailMat = tailMat;
+
+  // STEP 4 NEW: ONE spotlight for both headlamps, created switched off (intensity 0).
+  // Light and target are children of the car, so they move and turn with it.
+  const b = lc.beam;
+  const beam = new THREE.SpotLight(0xfff2cc, 0, b.distance, b.angle, b.penumbra, 2);
+  beam.position.set(0, lampY, -p.length / 2);
+  const beamTarget = new THREE.Object3D();
+  beamTarget.position.set(0, 0.2, -b.aim);
+  beam.target = beamTarget;
+  car.add(beam, beamTarget);
+  car.userData.beam = beam;
+  car.userData.beamTarget = beamTarget;
+
   const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, p.wheelWidth, 12);
   wheelGeo.rotateZ(Math.PI / 2);
   car.userData.wheels = [];        // the meshes that SPIN
@@ -64,6 +97,23 @@ export function createCar(type = 'hatchback', opts = {}) {
   car.userData.wheelRadius = wheelR;     // scaled radius, so spin speed stays correct
   car.userData.length = p.length;
   return car;
+}
+
+// Set lamp brightness and the beam. Cheap: only a few numbers change per frame.
+export function setCarLights(car, headOn, braking) {
+  const lc = CONFIG.lights;
+  car.userData.headMat.emissiveIntensity = headOn ? lc.headOn : 0;
+  car.userData.tailMat.emissiveIntensity = braking ? lc.brake : (headOn ? lc.tailOn : lc.tailIdle);
+
+  // STEP 4 NEW: intensity 0 means "off", but the light stays in the scene
+  // (adding or removing a light would force every shader to recompile).
+  const b = lc.beam;
+  const beam = car.userData.beam;
+  beam.intensity = headOn ? b.intensity : 0;
+  beam.distance = b.distance;       // re-read every frame so the debug sliders work live
+  beam.angle = b.angle;
+  beam.penumbra = b.penumbra;
+  car.userData.beamTarget.position.z = -b.aim;
 }
 
 // Frees GPU memory. Call this on a car you are throwing away.

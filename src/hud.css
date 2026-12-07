@@ -1,0 +1,35 @@
+#speedo {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  z-index: 1400; display: none;            /* shown only while driving */
+  align-items: baseline; gap: 8px;
+  padding: 8px 18px; border-radius: 16px; cursor: pointer;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #fff; user-select: none; -webkit-user-select: none;
+  background: rgba(10, 18, 32, .35);
+  border: 1px solid rgba(255, 255, 255, .2);
+  backdrop-filter: blur(6px);
+}
+body.playing #speedo { display: flex; }    /* same pattern as the garage rule */
+
+#speedo-num {
+  font-size: 34px; font-weight: 300; min-width: 3ch; text-align: right;
+  font-variant-numeric: tabular-nums;      /* digits keep equal width, no jitter */
+}
+#speedo-unit { font-size: 13px; letter-spacing: .1em; opacity: .7; }
+
+/* Headlight mode label, just under the speedometer box */
+#speedo-lamp {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+  margin-top: 6px; white-space: nowrap; pointer-events: none;
+  font-size: 11px; letter-spacing: .12em; opacity: .45;
+}
+#speedo-lamp.on { opacity: .95; color: #ffe9a8; }
+
+/* STEP 8 NEW: cruise / autopilot label, just ABOVE the speedometer box */
+#speedo-set {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%);
+  margin-bottom: 6px; white-space: nowrap; pointer-events: none;
+  font-size: 12px; letter-spacing: .12em; color: #a7f3d0; opacity: 0;
+  transition: opacity .2s;
+}
+#speedo-set.on { opacity: .95; }

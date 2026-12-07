@@ -19,8 +19,35 @@ canvas { display: block; }
   border: 1px solid rgba(255,255,255,.18);
   box-shadow: 0 20px 60px rgba(0,0,0,.35);
 }
+
+/* One visible view at a time */
+#menu .view {
+  display: none; width: 100%;
+  flex-direction: column; align-items: center; gap: 18px;
+}
+#menu[data-view="main"] .view[data-v="main"],
+#menu[data-view="settings"] .view[data-v="settings"],
+#menu[data-view="garage"] .view[data-v="garage"] { display: flex; }
+
+/* STEP 7 CHANGED: Garage AND Settings move the panel left and drop the blur,
+   so the car and the sky stay visible while you change things */
+#menu[data-view="garage"],
+#menu[data-view="settings"] {
+  justify-content: flex-start; padding-left: 6vw; box-sizing: border-box;
+  background: linear-gradient(90deg, rgba(10,18,32,.65), rgba(10,18,32,0) 55%);
+  backdrop-filter: none;
+}
+@media (max-width: 700px) {
+  #menu[data-view="garage"],
+  #menu[data-view="settings"] { justify-content: center; padding-left: 0; }
+}
+
 #menu h1 {
-  margin: 0; font-size: 32px; font-weight: 300;
+  margin: 0; font-size: 26px; font-weight: 300; text-align: center; line-height: 1.25;
+  letter-spacing: .18em; text-transform: uppercase;
+}
+#menu h2 {
+  margin: 0; font-size: 20px; font-weight: 300;
   letter-spacing: .18em; text-transform: uppercase;
 }
 #menu .tagline { margin: -6px 0 6px; font-size: 14px; opacity: .7; }
@@ -35,10 +62,21 @@ canvas { display: block; }
 #play-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(56,189,248,.45); }
 #play-btn:active { transform: translateY(0); }
 
+#menu .btn2 {
+  width: 100%; padding: 11px 0; font-size: 14px; font-weight: 500;
+  letter-spacing: .1em; color: #eaf2ff; cursor: pointer; border-radius: 12px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25);
+  transition: background .15s, transform .15s;
+}
+#menu .btn2:hover { background: rgba(255,255,255,.2); transform: translateY(-1px); }
+
 #menu .row { width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14px; }
 #menu .row input { flex: 1; accent-color: #7dd3fc; }
 
-#menu .hint { font-size: 12px; opacity: .55; margin: 0; }
+/* STEP 7 NEW: clock text next to the time slider (equal-width digits, no jitter) */
+#clock { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+
+#menu .hint { font-size: 12px; opacity: .55; margin: 0; text-align: center; line-height: 1.8; }
 #menu kbd {
   padding: 1px 6px; border-radius: 5px; font-family: inherit;
   background: rgba(255,255,255,.15);
@@ -77,7 +115,13 @@ canvas { display: block; }
 
 canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
 
-#garage { z-index: 2100; }                       /* above the menu layer, so it stays clickable */
-body.playing #garage { display: none !important; } /* hidden while driving */
-
-#menu h1 { font-size: 26px; text-align: center; line-height: 1.25; }
+/* The garage is a normal block inside the menu */
+#garage-slot { width: 100%; }
+#garage { width: 100%; display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+#garage label { display: flex; align-items: center; gap: 12px; }
+#garage label span { min-width: 92px; }
+#garage input[type="range"] { flex: 1; accent-color: #7dd3fc; }
+#garage input[type="color"] {
+  flex: 1; height: 32px; padding: 0; cursor: pointer; border-radius: 8px;
+  background: none; border: 1px solid rgba(255,255,255,.25);
+}

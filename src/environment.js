@@ -17,9 +17,12 @@ const KEYS = [
 export function createEnvironment(scene, sun, ambient) {
   return {
     time: CONFIG.time.start,
+    darkness: 0,   // 0 = full day .. 1 = full night (read by the headlights)
+    cycle: true,   // STEP 7 NEW: false freezes the time of day
 
     update(dt) {
-      this.time = (this.time + dt / CONFIG.time.dayLength) % 1;
+      // STEP 7 CHANGED: time only advances while the day cycle is on
+      if (this.cycle) this.time = (this.time + dt / CONFIG.time.dayLength) % 1;
 
       // find the two keyframes around the current time
       let i = 0;
@@ -31,6 +34,9 @@ export function createEnvironment(scene, sun, ambient) {
       scene.fog.color.copy(scene.background);       // fog must match the sky
       sun.intensity = a.sun + (b.sun - a.sun) * k;
       ambient.intensity = a.amb + (b.amb - a.amb) * k;
+
+      // sun intensity 1 or more = day (0), sun intensity 0 = night (1)
+      this.darkness = 1 - Math.min(1, sun.intensity);
 
       // sun rises at time 0.25, peaks at 0.5, sets at 0.75
       const angle = (this.time - 0.25) * Math.PI * 2;

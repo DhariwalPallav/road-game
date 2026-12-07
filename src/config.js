@@ -42,6 +42,24 @@ export const CONFIG = {
     steerFalloffSpeed: 25, // NEW: speed (m/s) at which the angle reaches steerHigh
     steerRate: 6,       // NEW: how fast wheels move to the target angle
     pitchSmooth: 8,     // NEW: replaces turnSmooth, used for body tilt
+    handbrakePower: 25,     // m/s² removed by the handbrake (weaker than brakePower)
+    handbrakeTurnBoost: 1.6, // yaw-rate multiplier while held (1 = no effect)
+  },
+
+  // Lamp glow strengths (emissiveIntensity values), tuned by you with the sliders
+  lights: {
+    headOn: 1.15,
+    tailIdle: 0.1,  // tail lamps, lights off (barely visible)
+    tailOn: 1.56,
+    brake: 7.3,
+    autoDarkness: 0.5,  // AUTO mode switches the beams on above this darkness (0 day .. 1 night)
+    beam: {
+      intensity: 500,  // candela; light falls off with distance squared
+      distance: 70,    // metres where the beam fades to nothing
+      angle: 0.55,     // half-width of the cone in radians (about 31 degrees)
+      penumbra: 0.5,   // 0 = hard edge, 1 = fully soft edge
+      aim: 25,         // metres ahead where the beam points (at ground level)
+    },
   },
 
   garage: {
@@ -88,7 +106,7 @@ export const CONFIG = {
   },
 
   autopilot: {
-    maxSpeed: 18,      // cruising speed on straights (m/s)
+    maxSpeed: 18,      // default set speed (m/s); after that, Q/E change cruise.target instead
     minSpeed: 8,       // slowest it will go in a bend
     steerGain: 2,      // NEW: steering per radian of error (replaces kp and kd)
     lookBase: 10,      // metres ahead to aim at standstill
@@ -96,6 +114,19 @@ export const CONFIG = {
     curveK: 80,        // how strongly bends slow the car
     speedGain: 1,      // how hard throttle chases the wanted speed
     drift: 0.6,        // metres of gentle sway inside the lane
+    steerTau: 0.2,     // STEP 9 NEW: steering smoothing time constant in seconds (0 = off)
+    throttleRate: 1.2, // STEP 9 NEW: max throttle change per second
+    brakeRate: 3,      // STEP 9 NEW: max brake change per second
+    preview: 2,        // STEP 9 NEW: seconds of travel beyond the aim point that the bend check reaches
+  },
+
+  // Cruise control. The set speed is shared with the autopilot.
+  cruise: {
+    step: 1.4,      // m/s per Q/E tap (about 5 km/h)
+    min: 5,         // lowest set speed (m/s, about 18 km/h)
+    max: 28,        // highest set speed (m/s, about 100 km/h); full-throttle top speed is about 30
+    gain: 0.5,      // throttle per m/s of speed error (on top of the drag feedforward)
+    overspeed: 2,   // m/s above the set speed before cruise brakes gently
   },
 
   audio: {
@@ -107,4 +138,3 @@ export const CONFIG = {
     windMaxSpeed: 25,   // speed (m/s) at which wind is loudest
   },
 };
-

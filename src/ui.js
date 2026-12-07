@@ -2,27 +2,82 @@ import './ui.css';
 import { CONFIG } from './config.js';
 import { quality, applyQuality } from './quality.js';
 import { gameplayStart, gameplayStop } from './sdk.js';
+import { getSpeedUnit, setSpeedUnit } from './hud.js';
 
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
 
-export function createUI(renderer) {
+// STEP 7 NEW: turns env.time (0..1, 0 = midnight) into "HH:MM"
+function clockText(t) {
+  const mins = Math.floor(t * 24 * 60) % (24 * 60);
+  const h = String(Math.floor(mins / 60)).padStart(2, '0');
+  const m = String(mins % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+// STEP 7 CHANGED: createUI now receives the parts of the game the menu controls:
+// game = { env, weatherState, setWeather }
+export function createUI(renderer, game) {
   const menu = document.createElement('div');
   menu.id = 'menu';
   menu.innerHTML = `
     <div class="panel">
-      <h1>Low Poly Highway</h1>
-      <p class="tagline">Chill by default.</p>
-      <button id="play-btn">PLAY</button>
-      <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
-      <label class="row">Quality
-        <select id="quality">
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
-      </label>
-      <p class="hint"><kbd>Esc</kbd> pause &nbsp; <kbd>P</kbd> autopilot</p>
+
+      <div class="view" data-v="main">
+        <h1>Low Poly Highway</h1>
+        <p class="tagline">Chill by default.</p>
+        <button id="play-btn">PLAY</button>
+        <button class="btn2" data-go="garage">GARAGE</button>
+        <button class="btn2" data-go="settings">SETTINGS</button>
+        <p class="hint">
+          <kbd>Esc</kbd> pause &nbsp; <kbd>P</kbd> autopilot &nbsp;
+          <kbd>Space</kbd> handbrake &nbsp; <kbd>L</kbd> lights
+        </p>
+      </div>
+
+      <div class="view" data-v="settings">
+        <h2>Settings</h2>
+        <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+        <label class="row">Quality
+          <select id="quality">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label class="row">Speed units
+          <select id="units">
+            <option value="kmh">km/h</option>
+            <option value="mph">mph</option>
+          </select>
+        </label>
+        <label class="row">Weather
+          <select id="weather">
+            <option value="clear">Clear</option>
+            <option value="fog">Fog</option>
+            <option value="rain">Rain</option>
+            <option value="snow">Snow</option>
+          </select>
+        </label>
+        <label class="row">Time
+          <input id="time" type="range" min="0" max="1" step="0.001">
+          <span id="clock">12:00</span>
+        </label>
+        <label class="row">Day cycle
+          <select id="cycle">
+            <option value="on">On</option>
+            <option value="off">Off (frozen)</option>
+          </select>
+        </label>
+        <button class="btn2" data-go="main">BACK</button>
+      </div>
+
+      <div class="view" data-v="garage">
+        <h2>Garage</h2>
+        <div id="garage-slot"></div>
+        <button class="btn2" data-go="main">BACK</button>
+      </div>
+
     </div>`;
 
   const pauseBtn = document.createElement('button');
@@ -59,6 +114,52 @@ export function createUI(renderer) {
     qSel.blur();
   });
 
+  // Speed units. The unit itself lives in hud.js.
+  const unitSel = menu.querySelector('#units');
+  unitSel.addEventListener('change', () => {
+    setSpeedUnit(unitSel.value);
+    unitSel.blur();
+  });
+
+  // STEP 7 NEW: weather, time of day and day cycle
+  const weatherSel = menu.querySelector('#weather');
+  const timeInp = menu.querySelector('#time');
+  const clock = menu.querySelector('#clock');
+  const cycleSel = menu.querySelector('#cycle');
+
+  weatherSel.addEventListener('change', () => {
+    game.setWeather(weatherSel.value);
+    weatherSel.blur();
+  });
+  timeInp.addEventListener('input', () => {
+    game.env.time = Number(timeInp.value);
+    game.env.update(0);                    // dt = 0: time stays, sky/fog/sun are recomputed NOW
+    clock.textContent = clockText(game.env.time);
+  });
+  timeInp.addEventListener('change', () => timeInp.blur());   // give keys back to the game
+  cycleSel.addEventListener('change', () => {
+    game.env.cycle = cycleSel.value === 'on';
+    cycleSel.blur();
+  });
+
+  // Switch between main / settings / garage
+  let currentView = 'main';
+  function showView(name) {
+    currentView = name;
+    menu.dataset.view = name;
+    // Re-read everything that something else may have changed while we were away
+    unitSel.value = getSpeedUnit();
+    qSel.value = quality.level;
+    weatherSel.value = game.weatherState.type;            // STEP 7 NEW
+    timeInp.value = game.env.time;                        // STEP 7 NEW
+    clock.textContent = clockText(game.env.time);         // STEP 7 NEW
+    cycleSel.value = game.env.cycle ? 'on' : 'off';       // STEP 7 NEW
+    document.activeElement?.blur();
+  }
+  menu.querySelectorAll('[data-go]').forEach((b) => {
+    b.addEventListener('click', () => showView(b.dataset.go));
+  });
+
   let started = false;
   function setPaused(p, report = true) {
     ui.paused = p;
@@ -66,14 +167,19 @@ export function createUI(renderer) {
     pauseBtn.classList.toggle('hidden', p);
     document.body.classList.toggle('playing', !p);
     if (p && started) playBtn.textContent = 'RESUME';
+    if (p) showView('main');                              // pause always opens the main view
     document.activeElement?.blur();
     if (report) (p ? gameplayStop : gameplayStart)();
   }
 
   playBtn.addEventListener('click', () => { started = true; setPaused(false); });
   pauseBtn.addEventListener('click', () => setPaused(true));
+
+  // Inside Settings or Garage, Esc goes back; in the main view it pauses/resumes
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && started) setPaused(!ui.paused);
+    if (e.key !== 'Escape') return;
+    if (ui.paused && currentView !== 'main') { showView('main'); return; }
+    if (started) setPaused(!ui.paused);
   });
 
   // Leaving the tab pauses the game. CrazyGames tracks tab switches itself,

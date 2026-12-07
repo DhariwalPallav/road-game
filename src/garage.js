@@ -1,16 +1,14 @@
-// A small DOM panel (top-left). Press G to hide or show it. Only visible while the menu is open.
+// The garage panel. It now lives INSIDE the menu (in the element with id "garage-slot"),
+// so it is shown and hidden together with the menu. Styling is in ui.css (#garage).
 export function createGarage(state, onChange) {
   const panel = document.createElement('div');
-  panel.id = 'garage';                                             // NEW
-  panel.style.cssText =
-    'position:fixed;left:12px;top:12px;padding:12px;background:rgba(0,0,0,.6);' +
-    'color:#fff;font:14px sans-serif;border-radius:8px;display:flex;' +
-    'flex-direction:column;gap:8px;';
+  panel.id = 'garage';
 
   function add(text, el, key, parse = (v) => v) {
     const row = document.createElement('label');
-    row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;align-items:center;';
-    row.append(text, el);
+    const name = document.createElement('span');     // STEP 6 NEW: fixed-width name for tidy rows
+    name.textContent = text;
+    row.append(name, el);
     panel.append(row);
     el.addEventListener('input', () => { state[key] = parse(el.value); onChange(state); });
     el.addEventListener('change', () => el.blur());   // give keys back to the game
@@ -30,8 +28,7 @@ export function createGarage(state, onChange) {
   add('Ride height', ride, 'rideHeight', Number);
   add('Spoiler', spoiler, 'spoiler');
 
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyG') panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
-  });
-  document.body.append(panel);
+  // STEP 6 CHANGED: no position:fixed box and no G key any more.
+  // createUI() runs first and makes the slot; the fallback keeps the garage alive if it is missing.
+  (document.getElementById('garage-slot') ?? document.body).append(panel);
 }
