@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
-import { nearestRoad, roadPoint } from './roadCurve.js';    // STEP R3 CHANGED
+import { nearestRoad, roadPoint } from './roadCurve.js';
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
 
@@ -18,14 +18,14 @@ function rawHeight(x, z) {
   return ((n + 1) / 2 - 0.4) * CONFIG.chunk.heightScale;
 }
 
-// STEP R3 CHANGED: height of the road surface at arc length s (hill height under the centerline)
+// Height of the road surface at arc length s (hill height under the centerline)
 const tmpPoint = { x: 0, z: 0, theta: 0 };
 export function roadHeightAt(s) {
   roadPoint(s, tmpPoint);
   return rawHeight(tmpPoint.x, tmpPoint.z);
 }
 
-// STEP R3 NEW: ask the road query once per position. heightAt and terrainDip are called
+// Ask the road query once per position. heightAt and terrainDip are called
 // one after the other with the same (x, z), so the second call reuses the first answer.
 const roadHit = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
 let lastQx = NaN, lastQz = NaN;
@@ -38,7 +38,14 @@ function queryRoad(x, z) {
   return roadHit;
 }
 
-// STEP R3 CHANGED: hills near the road are flattened to the height of the NEAREST road point
+// STEP R5 NEW: forget the cached answer (call after the road changed).
+// NaN never equals any x, so the next queryRoad always asks the road again.
+export function resetRoadCache() {
+  lastQx = NaN;
+  lastQz = NaN;
+}
+
+// Hills near the road are flattened to the height of the NEAREST road point
 export function heightAt(x, z) {
   const raw = rawHeight(x, z);
   const hit = queryRoad(x, z);
@@ -52,7 +59,7 @@ export function heightAt(x, z) {
 // Only the visible mesh uses this. heightAt (car, camera, trees) stays unchanged.
 function terrainDip(x, z) {
   const { width, flatWidth, sink } = CONFIG.road;
-  const hit = queryRoad(x, z);                            // STEP R3 CHANGED
+  const hit = queryRoad(x, z);
   if (hit.dist >= flatWidth) return 0;
   return sink * (1 - THREE.MathUtils.smoothstep(hit.dist, width / 2 + 1, flatWidth));
 }
@@ -87,7 +94,7 @@ export function createChunk(cx, cz) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
     pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));
-    groundColorAt(worldX, worldZ, c);                     // STEP R3 CHANGED: x and z
+    groundColorAt(worldX, worldZ, c);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -109,6 +116,13 @@ export function createChunkManager(scene) {
   const chunks = new Map();
   let lastCx = null;
   let lastCz = null;
+
+  // STEP R5 NEW: one place that frees a chunk (used by update and reset)
+  function removeChunk(mesh) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+  }
 
   function update(x, z) {
     const { size, viewRadius } = CONFIG.chunk;
@@ -133,13 +147,19 @@ export function createChunkManager(scene) {
     for (const [key, mesh] of chunks) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.abs(cx - carCx) > viewRadius || Math.abs(cz - carCz) > viewRadius) {
-        scene.remove(mesh);
-        mesh.geometry.dispose();
-        mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+        removeChunk(mesh);                                  // STEP R5 CHANGED
         chunks.delete(key);
       }
     }
   }
 
-  return { update };
+  // STEP R5 NEW: dispose EVERY chunk. lastCx = null makes the next update() rebuild the whole ring.
+  function reset() {
+    for (const mesh of chunks.values()) removeChunk(mesh);
+    chunks.clear();
+    lastCx = null;
+    lastCz = null;
+  }
+
+  return { update, reset };                                 // STEP R5 CHANGED
 }

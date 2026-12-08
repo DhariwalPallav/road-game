@@ -7,7 +7,7 @@ import { getSpeedUnit, setSpeedUnit } from './hud.js';
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
 
-// STEP 7 NEW: turns env.time (0..1, 0 = midnight) into "HH:MM"
+// Turns env.time (0..1, 0 = midnight) into "HH:MM"
 function clockText(t) {
   const mins = Math.floor(t * 24 * 60) % (24 * 60);
   const h = String(Math.floor(mins / 60)).padStart(2, '0');
@@ -15,8 +15,8 @@ function clockText(t) {
   return `${h}:${m}`;
 }
 
-// STEP 7 CHANGED: createUI now receives the parts of the game the menu controls:
-// game = { env, weatherState, setWeather }
+// createUI receives the parts of the game the menu controls:
+// game = { env, weatherState, setWeather, newRoad }      // STEP R5 CHANGED
 export function createUI(renderer, game) {
   const menu = document.createElement('div');
   menu.id = 'menu';
@@ -69,6 +69,15 @@ export function createUI(renderer, game) {
             <option value="off">Off (frozen)</option>
           </select>
         </label>
+        <!-- STEP R5 NEW: road style + NEW ROAD -->
+        <label class="row">Road style
+          <select id="roadstyle">
+            <option value="straight">Straight</option>
+            <option value="gentle">Gentle</option>
+            <option value="winding" selected>Winding</option>
+          </select>
+        </label>
+        <button class="btn2" id="newroad-btn">NEW ROAD</button>
         <button class="btn2" data-go="main">BACK</button>
       </div>
 
@@ -121,7 +130,7 @@ export function createUI(renderer, game) {
     unitSel.blur();
   });
 
-  // STEP 7 NEW: weather, time of day and day cycle
+  // Weather, time of day and day cycle
   const weatherSel = menu.querySelector('#weather');
   const timeInp = menu.querySelector('#time');
   const clock = menu.querySelector('#clock');
@@ -142,6 +151,15 @@ export function createUI(renderer, game) {
     cycleSel.blur();
   });
 
+  // STEP R5 NEW: the dropdown only CHOOSES a style; the button builds the road
+  const roadSel = menu.querySelector('#roadstyle');
+  const newRoadBtn = menu.querySelector('#newroad-btn');
+  roadSel.addEventListener('change', () => roadSel.blur());
+  newRoadBtn.addEventListener('click', () => {
+    game.newRoad(roadSel.value);
+    newRoadBtn.blur();
+  });
+
   // Switch between main / settings / garage
   let currentView = 'main';
   function showView(name) {
@@ -150,10 +168,10 @@ export function createUI(renderer, game) {
     // Re-read everything that something else may have changed while we were away
     unitSel.value = getSpeedUnit();
     qSel.value = quality.level;
-    weatherSel.value = game.weatherState.type;            // STEP 7 NEW
-    timeInp.value = game.env.time;                        // STEP 7 NEW
-    clock.textContent = clockText(game.env.time);         // STEP 7 NEW
-    cycleSel.value = game.env.cycle ? 'on' : 'off';       // STEP 7 NEW
+    weatherSel.value = game.weatherState.type;
+    timeInp.value = game.env.time;
+    clock.textContent = clockText(game.env.time);
+    cycleSel.value = game.env.cycle ? 'on' : 'off';
     document.activeElement?.blur();
   }
   menu.querySelectorAll('[data-go]').forEach((b) => {

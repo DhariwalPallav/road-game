@@ -5,8 +5,9 @@ import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
-import { createChunkManager, heightAt } from './world/chunks.js';
+import { createChunkManager, heightAt, resetRoadCache } from './world/chunks.js';   // STEP R5 CHANGED
 import { ensureRoad, roadPoint, nearestRoad } from './world/roadCurve.js';
+import { applyRoadStyle } from './world/roadStyle.js';                              // STEP R5 NEW
 import { createVehicle, updateVehicle } from './vehicle.js';
 import { createCar, disposeCar, setCarLights } from './carFactory.js';
 import { createGarage } from './garage.js';
@@ -21,7 +22,7 @@ import { loadQuality, applyQuality } from './quality.js';
 import { createHud } from './hud.js';
 import { createRoadMap } from './roadMap.js';
 
-const DEBUG = new URLSearchParams(location.search).has('debug');   // NEW
+const DEBUG = new URLSearchParams(location.search).has('debug');
 
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
@@ -71,9 +72,10 @@ function setWeather(name) {
   weather.set(name);
 }
 
-// The menu receives the parts of the game it controls.
+// STEP R5 CHANGED: the menu gets newRoad. It is a function declaration (hoisted),
+// so it can be passed here even though it is defined further down.
 // createUI must still run BEFORE createGarage (it makes the garage slot).
-createUI(renderer, { env, weatherState, setWeather });
+createUI(renderer, { env, weatherState, setWeather, newRoad });
 const updateHud = createHud();
 
 // Headlights have three modes. L cycles AUTO -> ON -> OFF -> AUTO.
@@ -122,7 +124,38 @@ const readout = { speed: 0, s: 0, offset: 0 };
 const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
 let roadS = 0;   // car's distance along the road (the last known value if it leaves the road)
 
-// NEW: dev tools exist only with ?debug in the URL
+let warmup = 60; // frames to run normally even while the menu is showing
+
+// STEP R5 NEW: build a brand-new road and put the car back on it.
+// The ORDER matters: each step needs what the step before it made.
+function newRoad(styleName) {
+  const seed = Math.floor(Math.random() * 100000);
+  applyRoadStyle(styleName, seed);            // 1. style numbers + new seed + empty road table
+  resetRoadCache();                           // 2. forget the old "nearest road" answer
+  ensureRoad(CONFIG.roadCurve.ahead);         // 3. generate the new road BEFORE meshes ask about it
+  chunkManager.reset();                       // 4. dispose all terrain chunks (rebuilt below)
+  road.reset(0);                              //    rebuild the ribbon around s = 0
+
+  // 5. put the car back at the start of the new road
+  const p = roadPoint(0);
+  vehicle.x = p.x;
+  vehicle.z = p.z;
+  vehicle.yaw = p.theta;
+  vehicle.speed = 0;
+  vehicle.steerAngle = 0;
+  roadS = 0;
+  autopilot.on = false;                       // old autopilot/cruise state belongs to the old road
+  cruise.on = false;
+
+  chunkManager.update(vehicle.x, vehicle.z);  // build the chunks around the new start
+  car.position.set(vehicle.x, heightAt(vehicle.x, vehicle.z), vehicle.z);
+  car.rotation.set(0, vehicle.yaw, 0);
+  camera.position.set(vehicle.x, car.position.y + 3, vehicle.z);   // near the car; its smoothing does the rest
+
+  warmup = 60;   // the loop runs normally for 60 frames even in the menu, so the new world shows
+}
+
+// Dev tools exist only with ?debug in the URL
 let stats = null;
 if (DEBUG) {
   stats = new Stats();
@@ -176,18 +209,18 @@ if (DEBUG) {
   w.add(weatherState, 'type', ['clear', 'fog', 'rain', 'snow'])
     .listen()
     .onChange((name) => weather.set(name));
-  const a = gui.addFolder('Autopilot (P)');                          // STEP R4 CHANGED: no more "OFF until R4"
+  const a = gui.addFolder('Autopilot (P)');
   a.add(autopilot, 'on').listen();
-  a.add(autopilot, 'offset').name('offset from centre (m)').listen();   // STEP R4 NEW
+  a.add(autopilot, 'offset').name('offset from centre (m)').listen();
   a.add(autopilot, 'want').listen();
   a.add(autopilot, 'curv').listen();
   // The autopilot's top speed is cruise.target (see the Cruise folder).
   a.add(CONFIG.autopilot, 'curveK', 0, 500);
-  a.add(CONFIG.autopilot, 'steerGain', 0.5, 5);
+  a.add(CONFIG.autopilot, 'steerGain', 0.2, 5);
   a.add(CONFIG.autopilot, 'lookBase', 4, 30);
   a.add(CONFIG.autopilot, 'lookTime', 0, 3);
-  a.add(CONFIG.autopilot, 'cutMax', 0, 10);                          // STEP R4 NEW
-  a.add(CONFIG.autopilot, 'lookMin', 3, 15);                         // STEP R4 NEW
+  a.add(CONFIG.autopilot, 'cutMax', 0, 10);
+  a.add(CONFIG.autopilot, 'lookMin', 3, 15);
   a.add(CONFIG.autopilot, 'drift', 0, 2);
   a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);
   a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);
@@ -205,10 +238,10 @@ if (DEBUG) {
 
 // 4. Game loop with delta time
 let last = performance.now();
-let warmup = 60; // frames to run normally even while the menu is showing
+// STEP R5 CHANGED: `let warmup = 60;` moved up (newRoad needs it)
 
 function frame(now) {
-  stats?.begin();                                                  // CHANGED
+  stats?.begin();
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
 
@@ -217,7 +250,7 @@ function frame(now) {
   if (ui.paused && warmup <= 0) {
     updateAudio(0);
     renderer.render(scene, camera);
-    stats?.end();                                                  // CHANGED
+    stats?.end();
     requestAnimationFrame(frame);
     return;
   }
@@ -226,7 +259,6 @@ function frame(now) {
   input.update();
   updateCruise(vehicle.speed, input);
 
-  // STEP R4 CHANGED: the "force autopilot off" line from R3 is gone.
   // Autopilot: steering, braking or the handbrake by the player switches it off.
   if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0 || input.handbrake)) {
     autopilot.on = false;
@@ -302,7 +334,7 @@ function frame(now) {
   weather.update(dt);
 
   renderer.render(scene, camera);
-  stats?.end();                                                  // CHANGED
+  stats?.end();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
