@@ -19,6 +19,7 @@ import { startAudio, updateAudio } from './audio.js';
 import { ui, createUI } from './ui.js';
 import { loadQuality, applyQuality } from './quality.js';
 import { createHud } from './hud.js';
+import { createRoadMap } from './roadMap.js';                    // STEP R1 NEW
 
 const DEBUG = new URLSearchParams(location.search).has('debug');   // NEW
 
@@ -122,6 +123,8 @@ if (DEBUG) {
   stats.dom.style.bottom = '0';
   document.body.appendChild(stats.dom);
 
+  createRoadMap();                                                   // STEP R1 NEW
+
   // Draw-call / leak check every 2 seconds (replaces the old always-on timer)
   setInterval(() => {
     console.log('draw calls:', renderer.info.render.calls,
@@ -174,10 +177,10 @@ if (DEBUG) {
   a.add(CONFIG.autopilot, 'lookBase', 4, 30);
   a.add(CONFIG.autopilot, 'lookTime', 0, 3);
   a.add(CONFIG.autopilot, 'drift', 0, 2);
-  a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);                       // STEP 9 NEW
-  a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);                  // STEP 9 NEW
-  a.add(CONFIG.autopilot, 'brakeRate', 0.5, 10);                     // STEP 9 NEW
-  a.add(CONFIG.autopilot, 'preview', 0, 4);                          // STEP 9 NEW
+  a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);
+  a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);
+  a.add(CONFIG.autopilot, 'brakeRate', 0.5, 10);
+  a.add(CONFIG.autopilot, 'preview', 0, 4);
   const cr = gui.addFolder('Cruise (C, Q/E)');
   cr.add(cruise, 'on').listen();
   cr.add(cruise, 'target', 5, 28).listen();
@@ -239,7 +242,7 @@ function frame(now) {
   // Decide whether the beams are on, THEN apply lights and update the HUD
   headsNow = lightMode === 'on' ||
              (lightMode === 'auto' && env.darkness > CONFIG.lights.autoDarkness);
-  // STEP 9 CHANGED: 0.05 instead of 0 so a tiny autopilot brake doesn't flicker the brake lights
+  // 0.05 instead of 0 so a tiny autopilot brake doesn't flicker the brake lights
   const braking = vehicle.speed > 0.5 && (controls.brake > 0.05 || !!controls.handbrake);
   setCarLights(car, headsNow, braking);
   const setMode = autopilot.on ? 'autopilot' : (cruise.on ? 'cruise' : '');

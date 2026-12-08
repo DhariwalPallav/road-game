@@ -30,6 +30,18 @@ export const CONFIG = {
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05 },
 
+  // The new heading-integrated road (only on the debug map and in tests so far)
+  roadCurve: {
+    windiness: 1,         // R2 CHANGED (your favourite): 0 = dead straight, 1 = full-strength bends
+    maxCurv: 0.03,        // R2 CHANGED: sharpest possible bend in 1/metres (0.03 = radius 33 m)
+    deadZone: 0.0232,     // R2 CHANGED: noise below this gives straight stretches. Try 0.15 to 0.3.
+    pull: 0.00299,        // R2 CHANGED: pulls the heading back toward "forward" (1/metres)
+    step: 2,              // metres between samples
+    lead: 200,            // metres of straight road behind the start line
+    offset: 2625,         // R2 CHANGED: shifts the noise: a different offset gives a different road
+    noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },   // R2 CHANGED: frequency
+  },
+
   vehicle: {
     accel: 12,          // m/s² added by full throttle
     brakePower: 40,     // m/s² removed by full brake
@@ -114,10 +126,10 @@ export const CONFIG = {
     curveK: 80,        // how strongly bends slow the car
     speedGain: 1,      // how hard throttle chases the wanted speed
     drift: 0.6,        // metres of gentle sway inside the lane
-    steerTau: 0.2,     // STEP 9 NEW: steering smoothing time constant in seconds (0 = off)
-    throttleRate: 1.2, // STEP 9 NEW: max throttle change per second
-    brakeRate: 3,      // STEP 9 NEW: max brake change per second
-    preview: 2,        // STEP 9 NEW: seconds of travel beyond the aim point that the bend check reaches
+    steerTau: 0.2,     // steering smoothing time constant in seconds (0 = off)
+    throttleRate: 1.2, // max throttle change per second
+    brakeRate: 3,      // max brake change per second
+    preview: 2,        // seconds of travel beyond the aim point that the bend check reaches
   },
 
   // Cruise control. The set speed is shared with the autopilot.
