@@ -1,22 +1,17 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { createFbm } from './noise.js';
 import { nearestRoad, roadPoint } from './roadCurve.js';
+import { rawHeight } from './terrain.js';                    // STEP R6 CHANGED (replaces createFbm + local rawHeight)
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
 
-const fbm = createFbm(CONFIG.noise.seed);
 const material = new THREE.MeshStandardMaterial({
   color: 0xffffff,
   vertexColors: true,
   flatShading: CONFIG.chunk.flatShading,
 });
 
-// Pure hills, ignoring the road.
-function rawHeight(x, z) {
-  const n = fbm(x, z, CONFIG.noise);
-  return ((n + 1) / 2 - 0.4) * CONFIG.chunk.heightScale;
-}
+// STEP R6 CHANGED: rawHeight now lives in terrain.js
 
 // Height of the road surface at arc length s (hill height under the centerline)
 const tmpPoint = { x: 0, z: 0, theta: 0 };
@@ -38,8 +33,7 @@ function queryRoad(x, z) {
   return roadHit;
 }
 
-// STEP R5 NEW: forget the cached answer (call after the road changed).
-// NaN never equals any x, so the next queryRoad always asks the road again.
+// Forget the cached answer (call after the road changed).
 export function resetRoadCache() {
   lastQx = NaN;
   lastQz = NaN;
@@ -117,7 +111,7 @@ export function createChunkManager(scene) {
   let lastCx = null;
   let lastCz = null;
 
-  // STEP R5 NEW: one place that frees a chunk (used by update and reset)
+  // One place that frees a chunk (used by update and reset)
   function removeChunk(mesh) {
     scene.remove(mesh);
     mesh.geometry.dispose();
@@ -147,13 +141,13 @@ export function createChunkManager(scene) {
     for (const [key, mesh] of chunks) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.abs(cx - carCx) > viewRadius || Math.abs(cz - carCz) > viewRadius) {
-        removeChunk(mesh);                                  // STEP R5 CHANGED
+        removeChunk(mesh);
         chunks.delete(key);
       }
     }
   }
 
-  // STEP R5 NEW: dispose EVERY chunk. lastCx = null makes the next update() rebuild the whole ring.
+  // Dispose EVERY chunk. lastCx = null makes the next update() rebuild the whole ring.
   function reset() {
     for (const mesh of chunks.values()) removeChunk(mesh);
     chunks.clear();
@@ -161,5 +155,5 @@ export function createChunkManager(scene) {
     lastCz = null;
   }
 
-  return { update, reset };                                 // STEP R5 CHANGED
+  return { update, reset };
 }

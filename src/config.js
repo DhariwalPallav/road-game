@@ -41,6 +41,12 @@ export const CONFIG = {
     offset: 2625,         // shifts the noise: a different offset gives a different road
     ahead: 800,           // the game keeps this many metres of road generated ahead of the car
     noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },
+        // STEP R6 NEW: bends that steer away from steep side slopes
+    slope: {
+      look: 30,    // metres ahead where we sample the hills
+      side: 12,    // metres to the left and right of that point
+      gain: 0.3,   // bend added per unit of cross slope (0 = off, road is exactly as before)
+    },
   },
 
     // STEP R5 NEW: road style presets (the menu will pick one of these)

@@ -5,9 +5,9 @@ import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
-import { createChunkManager, heightAt, resetRoadCache } from './world/chunks.js';   // STEP R5 CHANGED
-import { ensureRoad, roadPoint, nearestRoad } from './world/roadCurve.js';
-import { applyRoadStyle } from './world/roadStyle.js';                              // STEP R5 NEW
+import { createChunkManager, heightAt, resetRoadCache } from './world/chunks.js';
+import { ensureRoad, roadPoint, nearestRoadNear } from './world/roadCurve.js';   // STEP R7 CHANGED (nearestRoad -> nearestRoadNear)
+import { applyRoadStyle } from './world/roadStyle.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
 import { createCar, disposeCar, setCarLights } from './carFactory.js';
 import { createGarage } from './garage.js';
@@ -72,7 +72,7 @@ function setWeather(name) {
   weather.set(name);
 }
 
-// STEP R5 CHANGED: the menu gets newRoad. It is a function declaration (hoisted),
+// The menu gets newRoad. It is a function declaration (hoisted),
 // so it can be passed here even though it is defined further down.
 // createUI must still run BEFORE createGarage (it makes the garage slot).
 createUI(renderer, { env, weatherState, setWeather, newRoad });
@@ -122,11 +122,11 @@ const readout = { speed: 0, s: 0, offset: 0 };
 
 // Where the car is relative to the road
 const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
-let roadS = 0;   // car's distance along the road (the last known value if it leaves the road)
+let roadS = 0;   // car's distance along the road (also the starting point of the next search)
 
 let warmup = 60; // frames to run normally even while the menu is showing
 
-// STEP R5 NEW: build a brand-new road and put the car back on it.
+// Build a brand-new road and put the car back on it.
 // The ORDER matters: each step needs what the step before it made.
 function newRoad(styleName) {
   const seed = Math.floor(Math.random() * 100000);
@@ -143,7 +143,7 @@ function newRoad(styleName) {
   vehicle.yaw = p.theta;
   vehicle.speed = 0;
   vehicle.steerAngle = 0;
-  roadS = 0;
+  roadS = 0;                                  // STEP R7: the search restarts at the start line
   autopilot.on = false;                       // old autopilot/cruise state belongs to the old road
   cruise.on = false;
 
@@ -238,7 +238,6 @@ if (DEBUG) {
 
 // 4. Game loop with delta time
 let last = performance.now();
-// STEP R5 CHANGED: `let warmup = 60;` moved up (newRoad needs it)
 
 function frame(now) {
   stats?.begin();
@@ -284,8 +283,9 @@ function frame(now) {
   updateVehicle(vehicle, controls, dt);
   readout.speed = vehicle.speed;
 
-  // Where is the car on the road? Keep the road generated well ahead of it.
-  nearestRoad(vehicle.x, vehicle.z, carRoad);
+  // STEP R7 CHANGED: look only within 80 m (along the road) of the last known position,
+  // so the answer never jumps to another branch of the road that passes close by.
+  nearestRoadNear(vehicle.x, vehicle.z, roadS, 80, carRoad);
   if (carRoad.dist < Infinity) {
     roadS = carRoad.s;
     readout.s = carRoad.s;

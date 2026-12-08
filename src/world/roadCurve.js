@@ -2,6 +2,7 @@
 // Heading follows the car's convention: forward = (-sin theta, -cos theta), positive = left.
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
+import { rawHeight } from './terrain.js';                  // STEP R6 NEW
 
 const fbm = createFbm(CONFIG.noise.seed + 3);   // its own noise: not tied to the hills or the old road
 
@@ -32,6 +33,22 @@ function curvature(s) {
   return Math.sign(n) * a * c.maxCurv * c.windiness;
 }
 
+// STEP R6 NEW: extra bend (1/metres, positive = left) that turns the road toward the LOWER side.
+// Sample point: `look` metres ahead of sample i, then `side` metres to its left and right.
+function slopeBend(i) {
+  const c = CONFIG.roadCurve;
+  const { look, side, gain } = c.slope;
+  if (gain === 0 || c.windiness === 0) return 0;      // off, or a straight road stays straight
+  const t = th[i];
+  const px = xs[i] - Math.sin(t) * look;              // the point ahead (forward = (-sin t, -cos t))
+  const pz = zs[i] - Math.cos(t) * look;
+  const lx = -Math.cos(t), lz = Math.sin(t);          // unit vector pointing LEFT
+  const hLeft  = rawHeight(px + lx * side, pz + lz * side);
+  const hRight = rawHeight(px - lx * side, pz - lz * side);
+  const cross = (hLeft - hRight) / (2 * side);        // > 0: ground is higher on the left
+  return -gain * cross * c.windiness;                 // higher on the left -> bend RIGHT (negative)
+}
+
 // Throw the table away and start again (call after changing any road setting)
 export function resetRoadCurve() {
   const c = CONFIG.roadCurve;
@@ -49,7 +66,8 @@ export function ensureRoad(s) {
   const kLimit = 1 / (CONFIG.road.flatWidth + CONFIG.road.blendWidth + 1);
   while (sEnd < s) {
     const i = xs.length - 1;
-    let k = curvature(sEnd) - c.pull * th[i];    // heading change per metre
+    // STEP R6 CHANGED: slopeBend(i) added; not applied in the straight lead-in (sEnd < 0)
+    let k = curvature(sEnd) + (sEnd < 0 ? 0 : slopeBend(i)) - c.pull * th[i];   // heading change per metre
     k = Math.max(-kLimit, Math.min(kLimit, k));
     const next = th[i] + k * c.step;
     const mid = (th[i] + next) / 2;              // step along the AVERAGE heading: more accurate
@@ -74,7 +92,7 @@ export function roadPoint(s, out = { x: 0, z: 0, theta: 0 }) {
   return out;
 }
 
-// STEP R4 NEW: how sharply the road bends at arc length s (1/metres, always positive).
+// How sharply the road bends at arc length s (1/metres, always positive).
 // 0.03 = a bend of radius 33 m.
 export function curvatureAtS(s) {
   const c = CONFIG.roadCurve;
@@ -138,7 +156,7 @@ export function nearestRoad(x, z, out = DEFAULT_HIT) {
   return refine(best, x, z, out);
 }
 
-// STEP R4 NEW: nearest road, but ONLY looking within `range` metres (along the road) of sHint.
+// Nearest road, but ONLY looking within `range` metres (along the road) of sHint.
 // Works at any distance from the road, and never jumps to another branch of the road.
 export function nearestRoadNear(x, z, sHint, range, out = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 }) {
   const c = CONFIG.roadCurve;
