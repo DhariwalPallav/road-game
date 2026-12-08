@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
-import { roadX } from './roadPath.js';
+import { nearestRoad, roadPoint } from './roadCurve.js';    // STEP R3 CHANGED
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
 
@@ -18,28 +18,43 @@ function rawHeight(x, z) {
   return ((n + 1) / 2 - 0.4) * CONFIG.chunk.heightScale;
 }
 
-// Height of the road surface after d metres (hill height under the centerline)
-export function roadHeightAt(d) {
-  return rawHeight(roadX(d), -d);
+// STEP R3 CHANGED: height of the road surface at arc length s (hill height under the centerline)
+const tmpPoint = { x: 0, z: 0, theta: 0 };
+export function roadHeightAt(s) {
+  roadPoint(s, tmpPoint);
+  return rawHeight(tmpPoint.x, tmpPoint.z);
 }
 
-// Hills near the road are flattened to the road's height
+// STEP R3 NEW: ask the road query once per position. heightAt and terrainDip are called
+// one after the other with the same (x, z), so the second call reuses the first answer.
+const roadHit = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
+let lastQx = NaN, lastQz = NaN;
+function queryRoad(x, z) {
+  if (x !== lastQx || z !== lastQz) {
+    nearestRoad(x, z, roadHit);
+    lastQx = x;
+    lastQz = z;
+  }
+  return roadHit;
+}
+
+// STEP R3 CHANGED: hills near the road are flattened to the height of the NEAREST road point
 export function heightAt(x, z) {
   const raw = rawHeight(x, z);
-  const d = -z;
-  const dist = Math.abs(x - roadX(d));
+  const hit = queryRoad(x, z);
   const { flatWidth, blendWidth } = CONFIG.road;
-  if (dist >= flatWidth + blendWidth) return raw;
-  const t = THREE.MathUtils.smoothstep(dist, flatWidth, flatWidth + blendWidth);
-  return THREE.MathUtils.lerp(roadHeightAt(d), raw, t);
+  if (hit.dist >= flatWidth + blendWidth) return raw;     // far from the road (or Infinity)
+  const t = THREE.MathUtils.smoothstep(hit.dist, flatWidth, flatWidth + blendWidth);
+  return THREE.MathUtils.lerp(rawHeight(hit.x, hit.z), raw, t);
 }
 
-// NEW: how far the terrain MESH dips under the road (full dip under the road, fading out by flatWidth).
+// How far the terrain MESH dips under the road (full dip under the road, fading out by flatWidth).
 // Only the visible mesh uses this. heightAt (car, camera, trees) stays unchanged.
 function terrainDip(x, z) {
   const { width, flatWidth, sink } = CONFIG.road;
-  const dist = Math.abs(x - roadX(-z));
-  return sink * (1 - THREE.MathUtils.smoothstep(dist, width / 2 + 1, flatWidth));
+  const hit = queryRoad(x, z);                            // STEP R3 CHANGED
+  if (hit.dist >= flatWidth) return 0;
+  return sink * (1 - THREE.MathUtils.smoothstep(hit.dist, width / 2 + 1, flatWidth));
 }
 
 // Smooth normals from the height function itself, so chunk edges always agree.
@@ -71,8 +86,8 @@ export function createChunk(cx, cz) {
   for (let i = 0; i < pos.count; i++) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
-    pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));   // CHANGED: minus the dip
-    groundColorAt(worldZ, c);
+    pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));
+    groundColorAt(worldX, worldZ, c);                     // STEP R3 CHANGED: x and z
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { mulberry32 } from './noise.js';
-import { roadX } from './roadPath.js';
+import { nearestRoad } from './roadCurve.js';              // STEP R3 CHANGED
 import { biomeAt } from './biomes.js';
 
 // Shared by every chunk: built once, never disposed while the game runs.
@@ -20,6 +20,7 @@ const rockGeo = new THREE.DodecahedronGeometry(1, 0).scale(1, 0.6, 1).translate(
 const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7f73, flatShading: true });
 const dummy = new THREE.Object3D();   // scratch object used to build transform matrices
+const roadHit = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };   // STEP R3 NEW
 
 function makeInstances(geo, mat, matrices) {
   if (matrices.length === 0) return null;
@@ -46,9 +47,12 @@ export function createScenery(cx, cz, heightAt) {
       const lz = -size / 2 + (j + rz) * s.spacing;
       const wx = cx * size + lx;
       const wz = cz * size + lz;
-      if (Math.abs(wx - roadX(-wz)) < s.roadClear) continue;   // keep the road clear
 
-      const b = biomeAt(-wz);
+      // STEP R3 CHANGED: keep the road clear, wherever the nearest piece of road is
+      nearestRoad(wx, wz, roadHit);
+      if (roadHit.dist < s.roadClear) continue;
+
+      const b = biomeAt(wx, wz);                         // STEP R3 CHANGED: x and z
       let list = null;
       if (b < s.treeBiomeMax && chance < s.treeDensity) list = trees;
       else if (b > s.rockBiomeMin && chance < s.rockDensity) list = rocks;

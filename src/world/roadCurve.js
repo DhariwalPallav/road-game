@@ -1,21 +1,20 @@
 // The new road: a heading-integrated curve, plus a fast "nearest road" query.
-// Not used by the game yet (R3 switches the terrain, ribbon and scenery to it).
 // Heading follows the car's convention: forward = (-sin theta, -cos theta), positive = left.
 import { CONFIG } from '../config.js';
 import { createFbm } from './noise.js';
 
 const fbm = createFbm(CONFIG.noise.seed + 3);   // its own noise: not tied to the hills or the old road
 
-// R2 NEW: nearestRoad() only sees road within this many metres. It must be at least
+// nearestRoad() only sees road within this many metres. It must be at least
 // flatWidth + blendWidth (32), because that is how far the road affects the terrain.
 export const ROAD_QUERY_RANGE = 40;
 const CELL = ROAD_QUERY_RANGE;   // grid cell size in metres
 
 let xs, zs, th;   // samples every `step` metres: position and heading
 let sEnd;         // arc length (metres along the road) of the last sample
-let grid;         // R2 NEW: Map from a grid cell to the list of sample indices inside it
+let grid;         // Map from a grid cell to the list of sample indices inside it
 
-// R2 NEW: one number per cell (plain arithmetic, no bitwise ops, so it stays exact)
+// One number per cell (plain arithmetic, no bitwise ops, so it stays exact)
 const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
 
 function addToGrid(k) {
@@ -40,22 +39,25 @@ export function resetRoadCurve() {
   sEnd = -c.lead;
   grid = new Map();
   addToGrid(0);
-  ensureRoad(0);                                // R2 NEW: always have at least the lead-in ready
+  ensureRoad(0);                                // always have at least the lead-in ready
 }
 
 // Extend the table until it reaches arc length s
 export function ensureRoad(s) {
   const c = CONFIG.roadCurve;
+  // No bend may be tighter than the terrain flattening can handle (radius 33 m)
+  const kLimit = 1 / (CONFIG.road.flatWidth + CONFIG.road.blendWidth + 1);
   while (sEnd < s) {
     const i = xs.length - 1;
-    const k = curvature(sEnd) - c.pull * th[i];  // heading change per metre
+    let k = curvature(sEnd) - c.pull * th[i];    // heading change per metre
+    k = Math.max(-kLimit, Math.min(kLimit, k));
     const next = th[i] + k * c.step;
     const mid = (th[i] + next) / 2;              // step along the AVERAGE heading: more accurate
     xs.push(xs[i] - Math.sin(mid) * c.step);
     zs.push(zs[i] - Math.cos(mid) * c.step);
     th.push(next);
     sEnd += c.step;
-    addToGrid(xs.length - 1);                    // R2 NEW
+    addToGrid(xs.length - 1);
   }
 }
 
@@ -72,7 +74,16 @@ export function roadPoint(s, out = { x: 0, z: 0, theta: 0 }) {
   return out;
 }
 
-// ---------- R2 NEW: nearest-road query ----------
+// STEP R4 NEW: how sharply the road bends at arc length s (1/metres, always positive).
+// 0.03 = a bend of radius 33 m.
+export function curvatureAtS(s) {
+  const c = CONFIG.roadCurve;
+  ensureRoad(Math.max(s, -c.lead) + 2 * c.step);
+  const i = Math.min(Math.max(0, Math.floor((s + c.lead) / c.step)), xs.length - 2);
+  return Math.abs(th[i + 1] - th[i]) / c.step;
+}
+
+// ---------- nearest-road query ----------
 
 // Given the nearest sample `best`, find the exact closest point on the two segments touching it.
 // Writes into `out`: { s, dist, x, z, theta, offset }. offset > 0 = left of the road.
@@ -127,7 +138,25 @@ export function nearestRoad(x, z, out = DEFAULT_HIT) {
   return refine(best, x, z, out);
 }
 
-// Slow reference version (scans EVERY sample). For the debug benchmark only.
+// STEP R4 NEW: nearest road, but ONLY looking within `range` metres (along the road) of sHint.
+// Works at any distance from the road, and never jumps to another branch of the road.
+export function nearestRoadNear(x, z, sHint, range, out = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 }) {
+  const c = CONFIG.roadCurve;
+  ensureRoad(sHint + range + 2 * c.step);
+  const k0 = Math.max(0, Math.floor((sHint - range + c.lead) / c.step));
+  const k1 = Math.min(xs.length - 1, Math.ceil((sHint + range + c.lead) / c.step));
+  let best = -1, bestD2 = Infinity;
+  for (let k = k0; k <= k1; k++) {
+    const ex = xs[k] - x, ez = zs[k] - z;
+    const d2 = ex * ex + ez * ez;
+    if (d2 < bestD2) { bestD2 = d2; best = k; }
+  }
+  if (best < 0) { out.dist = Infinity; return out; }
+  return refine(best, x, z, out);
+}
+
+// Slow version (scans EVERY sample, at any distance). Used by the debug benchmark, and by the
+// autopilot once, when it is switched on more than 40 m from the road.
 export function nearestRoadSlow(x, z, out = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 }) {
   let best = -1, bestD2 = Infinity;
   for (let k = 0; k < xs.length; k++) {

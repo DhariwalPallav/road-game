@@ -6,14 +6,16 @@ const fbm = createFbm(CONFIG.noise.seed + 2);   // own seed: independent of hill
 const forest = new THREE.Color(CONFIG.biome.forestColor);
 const desert = new THREE.Color(CONFIG.biome.desertColor);
 
-// 0 = forest, 1 = desert. Depends only on distance along the road.
-export function biomeAt(d) {
-  const n = fbm(d, CONFIG.biome.yOffset, CONFIG.biomeNoise);
+// STEP R3 CHANGED: 0 = forest, 1 = desert. Now depends on the map position (x, z), not on
+// distance along z, because the road no longer runs along -z.
+// (CONFIG.biome.yOffset is not used any more.)
+export function biomeAt(x, z) {
+  const n = fbm(x, z, CONFIG.biomeNoise);
   const b = CONFIG.biome.blend;
   return THREE.MathUtils.smoothstep(n, -b, b);
 }
 
-// Writes the ground color for world position z into `target` (no new objects).
-export function groundColorAt(z, target) {
-  return target.copy(forest).lerp(desert, biomeAt(-z));
+// Writes the ground color for world position (x, z) into `target` (no new objects).
+export function groundColorAt(x, z, target) {            // STEP R3 CHANGED: takes x and z
+  return target.copy(forest).lerp(desert, biomeAt(x, z));
 }

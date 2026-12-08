@@ -6,7 +6,7 @@ import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
 import { createRoad } from './road.js';
 import { createChunkManager, heightAt } from './world/chunks.js';
-import { roadX } from './world/roadPath.js';
+import { ensureRoad, roadPoint, nearestRoad } from './world/roadCurve.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
 import { createCar, disposeCar, setCarLights } from './carFactory.js';
 import { createGarage } from './garage.js';
@@ -19,7 +19,7 @@ import { startAudio, updateAudio } from './audio.js';
 import { ui, createUI } from './ui.js';
 import { loadQuality, applyQuality } from './quality.js';
 import { createHud } from './hud.js';
-import { createRoadMap } from './roadMap.js';                    // STEP R1 NEW
+import { createRoadMap } from './roadMap.js';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');   // NEW
 
@@ -107,13 +107,20 @@ createGarage(garageState, (state) => {
   setCar(state);
 });
 
+// Generate the road BEFORE anything asks about it
+ensureRoad(CONFIG.roadCurve.ahead);
 const road = createRoad(scene);
 const chunkManager = createChunkManager(scene);
 
-// Start on the road, facing along it (yaw = -atan(road slope))
-const startYaw = -Math.atan(roadX(1) - roadX(0));
-const vehicle = createVehicle(roadX(0), 0, startYaw);
-const readout = { speed: 0 };
+// Start on the new road at s = 0. The road's heading uses the same
+// convention as the car's yaw, so yaw = theta.
+const start = roadPoint(0);
+const vehicle = createVehicle(start.x, start.z, start.theta);
+const readout = { speed: 0, s: 0, offset: 0 };
+
+// Where the car is relative to the road
+const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
+let roadS = 0;   // car's distance along the road (the last known value if it leaves the road)
 
 // NEW: dev tools exist only with ?debug in the URL
 let stats = null;
@@ -123,7 +130,7 @@ if (DEBUG) {
   stats.dom.style.bottom = '0';
   document.body.appendChild(stats.dom);
 
-  createRoadMap();                                                   // STEP R1 NEW
+  createRoadMap();
 
   // Draw-call / leak check every 2 seconds (replaces the old always-on timer)
   setInterval(() => {
@@ -134,6 +141,9 @@ if (DEBUG) {
 
   // Live tuning sliders
   const gui = new GUI();
+  const rd = gui.addFolder('Road');
+  rd.add(readout, 's').name('s along road (m)').listen();
+  rd.add(readout, 'offset').name('offset (+ = left)').listen();
   const f = gui.addFolder('Vehicle');
   f.add(CONFIG.vehicle, 'accel', 5, 60);
   f.add(CONFIG.vehicle, 'drag', 0.05, 1);
@@ -166,9 +176,9 @@ if (DEBUG) {
   w.add(weatherState, 'type', ['clear', 'fog', 'rain', 'snow'])
     .listen()
     .onChange((name) => weather.set(name));
-  const a = gui.addFolder('Autopilot (P)');
+  const a = gui.addFolder('Autopilot (P)');                          // STEP R4 CHANGED: no more "OFF until R4"
   a.add(autopilot, 'on').listen();
-  a.add(readout, 'speed').listen();
+  a.add(autopilot, 'offset').name('offset from centre (m)').listen();   // STEP R4 NEW
   a.add(autopilot, 'want').listen();
   a.add(autopilot, 'curv').listen();
   // The autopilot's top speed is cruise.target (see the Cruise folder).
@@ -176,6 +186,8 @@ if (DEBUG) {
   a.add(CONFIG.autopilot, 'steerGain', 0.5, 5);
   a.add(CONFIG.autopilot, 'lookBase', 4, 30);
   a.add(CONFIG.autopilot, 'lookTime', 0, 3);
+  a.add(CONFIG.autopilot, 'cutMax', 0, 10);                          // STEP R4 NEW
+  a.add(CONFIG.autopilot, 'lookMin', 3, 15);                         // STEP R4 NEW
   a.add(CONFIG.autopilot, 'drift', 0, 2);
   a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);
   a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);
@@ -214,6 +226,7 @@ function frame(now) {
   input.update();
   updateCruise(vehicle.speed, input);
 
+  // STEP R4 CHANGED: the "force autopilot off" line from R3 is gone.
   // Autopilot: steering, braking or the handbrake by the player switches it off.
   if (autopilot.on && (Math.abs(input.steer) > 0.1 || input.throttle < 0 || input.handbrake)) {
     autopilot.on = false;
@@ -238,6 +251,15 @@ function frame(now) {
   }
   updateVehicle(vehicle, controls, dt);
   readout.speed = vehicle.speed;
+
+  // Where is the car on the road? Keep the road generated well ahead of it.
+  nearestRoad(vehicle.x, vehicle.z, carRoad);
+  if (carRoad.dist < Infinity) {
+    roadS = carRoad.s;
+    readout.s = carRoad.s;
+    readout.offset = carRoad.offset;
+  }
+  ensureRoad(roadS + CONFIG.roadCurve.ahead);
 
   // Decide whether the beams are on, THEN apply lights and update the HUD
   headsNow = lightMode === 'on' ||
@@ -264,7 +286,7 @@ function frame(now) {
   const targetPitch = Math.atan2(hFront - hRear, L);
   car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
 
-  road.update(car.position.z);
+  road.update(roadS);
 
   car.rotation.y = vehicle.yaw;
 

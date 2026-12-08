@@ -30,16 +30,17 @@ export const CONFIG = {
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05 },
 
-  // The new heading-integrated road (only on the debug map and in tests so far)
+  // The new heading-integrated road
   roadCurve: {
-    windiness: 1,         // R2 CHANGED (your favourite): 0 = dead straight, 1 = full-strength bends
-    maxCurv: 0.03,        // R2 CHANGED: sharpest possible bend in 1/metres (0.03 = radius 33 m)
-    deadZone: 0.0232,     // R2 CHANGED: noise below this gives straight stretches. Try 0.15 to 0.3.
-    pull: 0.00299,        // R2 CHANGED: pulls the heading back toward "forward" (1/metres)
+    windiness: 1,         // 0 = dead straight, 1 = full-strength bends
+    maxCurv: 0.03,        // sharpest possible bend in 1/metres (0.03 = radius 33 m)
+    deadZone: 0.0232,     // noise below this gives straight stretches. Try 0.15 to 0.3.
+    pull: 0.00299,        // pulls the heading back toward "forward" (1/metres)
     step: 2,              // metres between samples
     lead: 200,            // metres of straight road behind the start line
-    offset: 2625,         // R2 CHANGED: shifts the noise: a different offset gives a different road
-    noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },   // R2 CHANGED: frequency
+    offset: 2625,         // shifts the noise: a different offset gives a different road
+    ahead: 800,           // the game keeps this many metres of road generated ahead of the car
+    noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },
   },
 
   vehicle: {
@@ -92,7 +93,7 @@ export const CONFIG = {
     forestColor: 0x5f8f4e,
     desertColor: 0xd9b26f,
     blend: 0.25,     // noise range over which forest fades to desert (bigger = softer)
-    yOffset: 10,     // noise sample row; change it to shuffle where biomes appear
+    yOffset: 10,     // no longer used since R3 (biomes use x and z now)
   },
 
   scenery: {
@@ -130,6 +131,8 @@ export const CONFIG = {
     throttleRate: 1.2, // max throttle change per second
     brakeRate: 3,      // max brake change per second
     preview: 2,        // seconds of travel beyond the aim point that the bend check reaches
+    cutMax: 1.5,       // STEP R4 NEW: most metres the car may cut across the inside of a bend
+    lookMin: 6,        // STEP R4 NEW: shortest look-ahead distance in a bend (metres)
   },
 
   // Cruise control. The set speed is shared with the autopilot.

@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { pointAt, roadX } from './world/roadPath.js';
-import { heightAt } from './world/chunks.js';          // CHANGED: heightAt instead of roadHeightAt
+import { roadPoint } from './world/roadCurve.js';          // STEP R3 CHANGED
+import { heightAt } from './world/chunks.js';
 
 const material = new THREE.MeshStandardMaterial({
   color: 0x3d3d45,
   side: THREE.DoubleSide,   // visible from both sides, so a wrong triangle direction can't hide it
 });
 
-// Builds one piece of road covering distances [index * segmentLength, (index + 1) * segmentLength]
+const p = { x: 0, z: 0, theta: 0 };   // STEP R3 NEW: scratch object, reused for every vertex
+
+// Builds one piece of road covering arc lengths [index * segmentLength, (index + 1) * segmentLength]
 function buildSegment(index) {
   const { segmentLength, width, step, lift } = CONFIG.road;
   const steps = Math.round(segmentLength / step);
@@ -17,16 +19,15 @@ function buildSegment(index) {
   const indices = [];
 
   for (let j = 0; j <= steps; j++) {
-    const d = index * segmentLength + j * step;
-    const c = pointAt(d);                              // road centre
-    const slope = (roadX(d + 1) - roadX(d - 1)) / 2;   // how fast the road drifts sideways
-    const len = Math.hypot(1, slope);
-    const px = 1 / len;                                // unit vector pointing to the road's right
-    const pz = slope / len;
+    const s = index * segmentLength + j * step;
+    roadPoint(s, p);                                   // STEP R3 CHANGED: centre and heading at s
 
-    // CHANGED: each edge vertex gets the terrain height at ITS OWN position
-    const lx = c.x - px * half, lz = c.z - pz * half;  // left vertex
-    const rx = c.x + px * half, rz = c.z + pz * half;  // right vertex
+    // STEP R3 CHANGED: forward = (-sin t, -cos t), so the road's RIGHT is (cos t, -sin t)
+    const cosT = Math.cos(p.theta), sinT = Math.sin(p.theta);
+    const lx = p.x - cosT * half, lz = p.z + sinT * half;   // left vertex
+    const rx = p.x + cosT * half, rz = p.z - sinT * half;   // right vertex
+
+    // each edge vertex gets the terrain height at ITS OWN position
     positions.push(lx, heightAt(lx, lz) + lift, lz);
     positions.push(rx, heightAt(rx, rz) + lift, rz);
   }
@@ -43,14 +44,14 @@ function buildSegment(index) {
   return geometry;
 }
 
-// Same interface as before: createRoad(scene) returns { update(z) }, so main.js doesn't change.
+// STEP R3 CHANGED: update() now takes the car's distance ALONG THE ROAD (s), not its z.
 export function createRoad(scene) {
   const segments = new Map();   // segment index -> mesh
   let lastIndex = null;
 
-  function update(z) {
+  function update(s) {
     const { segmentLength, segmentsBehind, segmentCount } = CONFIG.road;
-    const index = Math.floor(-z / segmentLength);      // which segment is the car on?
+    const index = Math.floor(s / segmentLength);       // which segment is the car on?
     if (index === lastIndex) return;
     lastIndex = index;
 
