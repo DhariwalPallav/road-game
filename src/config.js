@@ -43,6 +43,13 @@ export const CONFIG = {
     noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },
   },
 
+    // STEP R5 NEW: road style presets (the menu will pick one of these)
+  roadStyles: {
+    straight: { windiness: 0,    deadZone: 0.2 },
+    gentle:   { windiness: 0.45, deadZone: 0.2 },
+    winding:  { windiness: 1,    deadZone: 0.2 },
+  },
+
   vehicle: {
     accel: 12,          // m/s² added by full throttle
     brakePower: 40,     // m/s² removed by full brake
@@ -121,7 +128,7 @@ export const CONFIG = {
   autopilot: {
     maxSpeed: 18,      // default set speed (m/s); after that, Q/E change cruise.target instead
     minSpeed: 8,       // slowest it will go in a bend
-    steerGain: 2,      // NEW: steering per radian of error (replaces kp and kd)
+    steerGain: 0.6,      // NEW: steering per radian of error (replaces kp and kd)
     lookBase: 10,      // metres ahead to aim at standstill
     lookTime: 1.5,     // extra look-ahead per m/s of speed
     curveK: 80,        // how strongly bends slow the car

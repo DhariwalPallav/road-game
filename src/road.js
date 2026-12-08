@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { roadPoint } from './world/roadCurve.js';          // STEP R3 CHANGED
+import { roadPoint } from './world/roadCurve.js';
 import { heightAt } from './world/chunks.js';
 
 const material = new THREE.MeshStandardMaterial({
@@ -8,7 +8,7 @@ const material = new THREE.MeshStandardMaterial({
   side: THREE.DoubleSide,   // visible from both sides, so a wrong triangle direction can't hide it
 });
 
-const p = { x: 0, z: 0, theta: 0 };   // STEP R3 NEW: scratch object, reused for every vertex
+const p = { x: 0, z: 0, theta: 0 };   // scratch object, reused for every vertex
 
 // Builds one piece of road covering arc lengths [index * segmentLength, (index + 1) * segmentLength]
 function buildSegment(index) {
@@ -20,9 +20,9 @@ function buildSegment(index) {
 
   for (let j = 0; j <= steps; j++) {
     const s = index * segmentLength + j * step;
-    roadPoint(s, p);                                   // STEP R3 CHANGED: centre and heading at s
+    roadPoint(s, p);
 
-    // STEP R3 CHANGED: forward = (-sin t, -cos t), so the road's RIGHT is (cos t, -sin t)
+    // forward = (-sin t, -cos t), so the road's RIGHT is (cos t, -sin t)
     const cosT = Math.cos(p.theta), sinT = Math.sin(p.theta);
     const lx = p.x - cosT * half, lz = p.z + sinT * half;   // left vertex
     const rx = p.x + cosT * half, rz = p.z - sinT * half;   // right vertex
@@ -44,7 +44,7 @@ function buildSegment(index) {
   return geometry;
 }
 
-// STEP R3 CHANGED: update() now takes the car's distance ALONG THE ROAD (s), not its z.
+// update() takes the car's distance ALONG THE ROAD (s), not its z.
 export function createRoad(scene) {
   const segments = new Map();   // segment index -> mesh
   let lastIndex = null;
@@ -74,6 +74,17 @@ export function createRoad(scene) {
     }
   }
 
+  // STEP R5 NEW: throw away every piece and rebuild around distance s (after a NEW ROAD)
+  function reset(s = 0) {
+    for (const mesh of segments.values()) {
+      scene.remove(mesh);
+      mesh.geometry.dispose();       // the material is shared, so it stays
+    }
+    segments.clear();
+    lastIndex = null;                // forget the old position, or update() would skip the rebuild
+    update(s);
+  }
+
   update(0);
-  return { update };
+  return { update, reset };
 }
