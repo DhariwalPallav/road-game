@@ -14,6 +14,8 @@ const CELL = ROAD_QUERY_RANGE;   // grid cell size in metres
 let xs, zs, th;   // samples every `step` metres: position and heading
 let sEnd;         // arc length (metres along the road) of the last sample
 let grid;         // Map from a grid cell to the list of sample indices inside it
+let shift = 0;    // STEP R9 NEW: grows by 1 on every rewind; changes the noise for the retry
+let rewinds = 0;  // STEP R9 NEW: how many rewinds happened (debug)
 
 // One number per cell (plain arithmetic, no bitwise ops, so it stays exact)
 const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
@@ -28,7 +30,7 @@ function addToGrid(k) {
 function curvature(s) {
   if (s < 0) return 0;                          // straight lead-in behind the start
   const c = CONFIG.roadCurve;
-  const n = fbm(s + c.offset, 0, c.noise);      // about -1..1
+  const n = fbm(s + c.offset + shift * 1000, 0, c.noise);   // STEP R9 CHANGED: + shift * 1000
   const a = Math.min(1, Math.max(0, Math.abs(n) - c.deadZone) / (1 - c.deadZone)); // 0 inside the dead zone
   return Math.sign(n) * a * c.maxCurv * c.windiness;
 }
@@ -49,24 +51,65 @@ function slopeBend(i) {
   return -gain * cross * c.windiness;                 // higher on the left -> bend RIGHT (negative)
 }
 
+// STEP R9 NEW: is sample n closer than minDist to an OLD part of the road?
+// "Old" = more than `gap` metres behind along the road (so our own tail does not count).
+function tooClose(n) {
+  const c = CONFIG.roadCurve;
+  const nc = c.noCross;
+  const gapN = Math.round(nc.gap / c.step);           // the gap measured in samples
+  const lim = nc.minDist * nc.minDist;
+  const ci = Math.floor(xs[n] / CELL), cj = Math.floor(zs[n] / CELL);
+  const reach = Math.ceil(nc.minDist / CELL);         // grid cells to search around us
+  for (let di = -reach; di <= reach; di++) {
+    for (let dj = -reach; dj <= reach; dj++) {
+      const list = grid.get(cellKey(ci + di, cj + dj));
+      if (!list) continue;
+      for (let m = 0; m < list.length; m++) {
+        const k = list[m];
+        if (n - k <= gapN) continue;                  // too recent: our own tail
+        const ex = xs[k] - xs[n], ez = zs[k] - zs[n];
+        if (ex * ex + ez * ez < lim) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// STEP R9 NEW: throw away every sample after index n (from the arrays AND from the grid)
+function rewindTo(n) {
+  while (xs.length - 1 > n) {
+    const k = xs.length - 1;
+    // the newest sample is always the LAST entry of its cell list, so pop() removes exactly it
+    grid.get(cellKey(Math.floor(xs[k] / CELL), Math.floor(zs[k] / CELL))).pop();
+    xs.pop(); zs.pop(); th.pop();
+  }
+  sEnd = -CONFIG.roadCurve.lead + n * CONFIG.roadCurve.step;
+}
+
+// STEP R9 NEW: debug numbers
+export const roadStats = () => ({ rewinds, shift, samples: xs.length });
+
 // Throw the table away and start again (call after changing any road setting)
 export function resetRoadCurve() {
   const c = CONFIG.roadCurve;
   xs = [0]; zs = [c.lead]; th = [0];            // the road starts `lead` metres behind (0, 0)
   sEnd = -c.lead;
   grid = new Map();
+  shift = 0;                                    // STEP R9 NEW
+  rewinds = 0;                                  // STEP R9 NEW
   addToGrid(0);
   ensureRoad(0);                                // always have at least the lead-in ready
 }
 
-// Extend the table until it reaches arc length s
+// Extend the table until it reaches arc length s (plus a safety margin)
 export function ensureRoad(s) {
   const c = CONFIG.roadCurve;
+  const nc = c.noCross;
   // No bend may be tighter than the terrain flattening can handle (radius 33 m)
   const kLimit = 1 / (CONFIG.road.flatWidth + CONFIG.road.blendWidth + 1);
-  while (sEnd < s) {
+  const goal = s + nc.margin;                    // STEP R9 CHANGED: generate beyond what was asked
+  while (sEnd < goal) {
     const i = xs.length - 1;
-    // STEP R6 CHANGED: slopeBend(i) added; not applied in the straight lead-in (sEnd < 0)
     let k = curvature(sEnd) + (sEnd < 0 ? 0 : slopeBend(i)) - c.pull * th[i];   // heading change per metre
     k = Math.max(-kLimit, Math.min(kLimit, k));
     const next = th[i] + k * c.step;
@@ -76,6 +119,13 @@ export function ensureRoad(s) {
     th.push(next);
     sEnd += c.step;
     addToGrid(xs.length - 1);
+
+    // STEP R9 NEW: came too near an old part? Rewind and try again with different noise.
+    if (rewinds < nc.maxRewinds && tooClose(xs.length - 1)) {
+      rewindTo(Math.max(1, xs.length - 1 - Math.round(nc.back / c.step)));
+      shift += 1;
+      rewinds += 1;
+    }
   }
 }
 

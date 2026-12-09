@@ -47,6 +47,15 @@ export const CONFIG = {
       side: 12,    // metres to the left and right of that point
       gain: 0.3,   // bend added per unit of cross slope (0 = off, road is exactly as before)
     },
+        // STEP R8 NEW: bend away from earlier parts of the road
+        // STEP R9 NEW (replaces avoid): rewind and retry when the road comes near an earlier part
+    noCross: {
+      minDist: 60,    // a new sample closer than this to an old part triggers a rewind
+      gap: 250,       // parts less than this many metres behind along the road do not count
+      back: 300,      // metres of road thrown away and regenerated on a rewind
+      margin: 500,    // road is generated this far beyond what is asked (must be > back)
+      maxRewinds: 200, // safety stop so a bad seed can never loop forever
+    },
   },
 
     // STEP R5 NEW: road style presets (the menu will pick one of these)
