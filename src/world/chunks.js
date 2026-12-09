@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { nearestRoad, roadPoint } from './roadCurve.js';
-import { rawHeight } from './terrain.js';                    // STEP R6 CHANGED (replaces createFbm + local rawHeight)
+import { nearestRoad } from './roadCurve.js';                          // STEP R11 CHANGED (roadPoint no longer needed here)
+import { rawHeight } from './terrain.js';
+import { roadHeightSmooth, resetRoadHeight } from './roadHeight.js';   // STEP R11 NEW
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
 
@@ -11,13 +12,9 @@ const material = new THREE.MeshStandardMaterial({
   flatShading: CONFIG.chunk.flatShading,
 });
 
-// STEP R6 CHANGED: rawHeight now lives in terrain.js
-
-// Height of the road surface at arc length s (hill height under the centerline)
-const tmpPoint = { x: 0, z: 0, theta: 0 };
+// STEP R11 CHANGED: the road surface height is now the smoothed one
 export function roadHeightAt(s) {
-  roadPoint(s, tmpPoint);
-  return rawHeight(tmpPoint.x, tmpPoint.z);
+  return roadHeightSmooth(s);
 }
 
 // Ask the road query once per position. heightAt and terrainDip are called
@@ -33,20 +30,21 @@ function queryRoad(x, z) {
   return roadHit;
 }
 
-// Forget the cached answer (call after the road changed).
+// Forget the cached answers (call after the road changed).
 export function resetRoadCache() {
   lastQx = NaN;
   lastQz = NaN;
+  resetRoadHeight();                                      // STEP R11 NEW
 }
 
-// Hills near the road are flattened to the height of the NEAREST road point
+// Hills near the road are flattened to the SMOOTHED road height at the nearest road point
 export function heightAt(x, z) {
   const raw = rawHeight(x, z);
   const hit = queryRoad(x, z);
   const { flatWidth, blendWidth } = CONFIG.road;
   if (hit.dist >= flatWidth + blendWidth) return raw;     // far from the road (or Infinity)
   const t = THREE.MathUtils.smoothstep(hit.dist, flatWidth, flatWidth + blendWidth);
-  return THREE.MathUtils.lerp(rawHeight(hit.x, hit.z), raw, t);
+  return THREE.MathUtils.lerp(roadHeightSmooth(hit.s), raw, t);   // STEP R11 CHANGED: was rawHeight(hit.x, hit.z)
 }
 
 // How far the terrain MESH dips under the road (full dip under the road, fading out by flatWidth).
