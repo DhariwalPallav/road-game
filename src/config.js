@@ -32,6 +32,8 @@ export const CONFIG = {
 
   roadEdge: { depth: 0.1 },   // STEP G2 NEW (replaces roadCurb): how far the road side wall goes below the terrain dip
 
+  roadShoulder: { width: 6, color: 0x6e665c, strength: 0.75, darken: 0.8, gravelMix: 0.3 },   // STEP G3 CHANGED: darken = local ground colour times this; gravelMix = how much gravel colour is added (0..1)
+
   // The new heading-integrated road
   roadCurve: {
     windiness: 1,         // 0 = dead straight, 1 = full-strength bends

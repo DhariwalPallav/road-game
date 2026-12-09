@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { nearestRoad } from './roadCurve.js';                          // STEP R11 CHANGED (roadPoint no longer needed here)
+import { nearestRoad } from './roadCurve.js';
 import { rawHeight } from './terrain.js';
-import { roadHeightSmooth, resetRoadHeight } from './roadHeight.js';   // STEP R11 NEW
+import { roadHeightSmooth, resetRoadHeight } from './roadHeight.js';
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
 
@@ -12,7 +12,10 @@ const material = new THREE.MeshStandardMaterial({
   flatShading: CONFIG.chunk.flatShading,
 });
 
-// STEP R11 CHANGED: the road surface height is now the smoothed one
+const gravelColor = new THREE.Color(CONFIG.roadShoulder.color);   // STEP G3 CHANGED (renamed)
+const shoulderTarget = new THREE.Color();                          // STEP G3 NEW: scratch colour, reused
+
+// The road surface height is the smoothed one
 export function roadHeightAt(s) {
   return roadHeightSmooth(s);
 }
@@ -34,7 +37,7 @@ function queryRoad(x, z) {
 export function resetRoadCache() {
   lastQx = NaN;
   lastQz = NaN;
-  resetRoadHeight();                                      // STEP R11 NEW
+  resetRoadHeight();
 }
 
 // Hills near the road are flattened to the SMOOTHED road height at the nearest road point
@@ -44,7 +47,7 @@ export function heightAt(x, z) {
   const { flatWidth, blendWidth } = CONFIG.road;
   if (hit.dist >= flatWidth + blendWidth) return raw;     // far from the road (or Infinity)
   const t = THREE.MathUtils.smoothstep(hit.dist, flatWidth, flatWidth + blendWidth);
-  return THREE.MathUtils.lerp(roadHeightSmooth(hit.s), raw, t);   // STEP R11 CHANGED: was rawHeight(hit.x, hit.z)
+  return THREE.MathUtils.lerp(roadHeightSmooth(hit.s), raw, t);
 }
 
 // How far the terrain MESH dips under the road (full dip under the road, fading out by flatWidth).
@@ -54,6 +57,17 @@ function terrainDip(x, z) {
   const hit = queryRoad(x, z);
   if (hit.dist >= flatWidth) return 0;
   return sink * (1 - THREE.MathUtils.smoothstep(hit.dist, width / 2 + 1, flatWidth));
+}
+
+// How much of the shoulder look this point gets (0 = none, 1 = full strength).
+// Full at the road edge (dist = width / 2), fading to 0 at `width` metres beyond it.
+function shoulderAmount(x, z) {
+  const { width } = CONFIG.road;
+  const { width: sw, strength } = CONFIG.roadShoulder;
+  const hit = queryRoad(x, z);
+  const edge = width / 2;
+  if (hit.dist >= edge + sw) return 0;                    // far from the road (or Infinity)
+  return strength * (1 - THREE.MathUtils.smoothstep(hit.dist, edge, edge + sw));
 }
 
 // Smooth normals from the height function itself, so chunk edges always agree.
@@ -82,11 +96,18 @@ export function createChunk(cx, cz) {
   const offsetZ = cz * size;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const { darken, gravelMix } = CONFIG.roadShoulder;          // STEP G3 NEW
   for (let i = 0; i < pos.count; i++) {
     const worldX = pos.getX(i) + offsetX;
     const worldZ = pos.getZ(i) + offsetZ;
     pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));
     groundColorAt(worldX, worldZ, c);
+    // STEP G3 CHANGED: the shoulder is the LOCAL ground colour, darker, with a little gravel in it
+    const amount = shoulderAmount(worldX, worldZ);
+    if (amount > 0) {
+      shoulderTarget.copy(c).multiplyScalar(darken).lerp(gravelColor, gravelMix);
+      c.lerp(shoulderTarget, amount);
+    }
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
