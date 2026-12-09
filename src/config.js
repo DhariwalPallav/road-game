@@ -28,7 +28,9 @@ export const CONFIG = {
 
   chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: true },
 
-    road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.06, sink: 0.25, smoothLength: 100, smoothStep: 5 },
+  road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05, smoothLength: 100, smoothStep: 5 },
+
+  roadEdge: { depth: 0.1 },   // STEP G2 NEW (replaces roadCurb): how far the road side wall goes below the terrain dip
 
   // The new heading-integrated road
   roadCurve: {

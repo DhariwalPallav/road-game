@@ -11,13 +11,17 @@ const material = new THREE.MeshStandardMaterial({
 const p = { x: 0, z: 0, theta: 0 };   // scratch object, reused for every vertex
 
 // Builds one piece of road covering arc lengths [index * segmentLength, (index + 1) * segmentLength]
+// STEP G2 CHANGED: the same geometry now also holds a thin side wall on each edge.
 function buildSegment(index) {
-  const { segmentLength, width, step, lift } = CONFIG.road;
+  const { segmentLength, width, step, lift, sink } = CONFIG.road;
+  const { depth } = CONFIG.roadEdge;                       // STEP G2 NEW
+  const drop = lift + sink + depth;                        // STEP G2 NEW: wall height, from road top to below the dip
   const steps = Math.round(segmentLength / step);
   const half = width / 2;
   const positions = [];
   const indices = [];
 
+  // Part 1: the road surface. Vertices 0 .. 2*steps+1 (left = 2j, right = 2j+1)
   for (let j = 0; j <= steps; j++) {
     const s = index * segmentLength + j * step;
     roadPoint(s, p);
@@ -35,6 +39,25 @@ function buildSegment(index) {
   for (let j = 0; j < steps; j++) {
     const a = 2 * j, b = 2 * j + 1, c = 2 * j + 2, d = 2 * j + 3;
     indices.push(a, b, c, b, d, c);                    // two triangles = one quad
+  }
+
+  // Part 2 (STEP G2 NEW): the side walls. Per step 4 new vertices:
+  // base + 4j = left top, +1 = left bottom, +2 = right top, +3 = right bottom
+  const base = 2 * (steps + 1);
+  for (let j = 0; j <= steps; j++) {
+    const k = 2 * j;                                   // the ribbon vertex pair of this step
+    const ly = positions[3 * k + 1], ry = positions[3 * (k + 1) + 1];
+    positions.push(positions[3 * k], ly, positions[3 * k + 2]);                 // left top
+    positions.push(positions[3 * k], ly - drop, positions[3 * k + 2]);          // left bottom
+    positions.push(positions[3 * (k + 1)], ry, positions[3 * (k + 1) + 2]);     // right top
+    positions.push(positions[3 * (k + 1)], ry - drop, positions[3 * (k + 1) + 2]); // right bottom
+  }
+  for (let j = 0; j < steps; j++) {
+    for (let side = 0; side < 2; side++) {             // 0 = left wall, 1 = right wall
+      const a = base + 4 * j + 2 * side;
+      const c = base + 4 * (j + 1) + 2 * side;
+      indices.push(a, a + 1, c, a + 1, c + 1, c);      // one quad = two triangles
+    }
   }
 
   const geometry = new THREE.BufferGeometry();
