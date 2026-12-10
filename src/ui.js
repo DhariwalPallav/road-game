@@ -16,7 +16,7 @@ function clockText(t) {
 }
 
 // createUI receives the parts of the game the menu controls:
-// game = { env, weatherState, setWeather, newRoad }      // STEP R5 CHANGED
+// game = { env, weatherState, setWeather, newRoad, setBiome }      // STEP B2 CHANGED
 export function createUI(renderer, game) {
   const menu = document.createElement('div');
   menu.id = 'menu';
@@ -49,6 +49,14 @@ export function createUI(renderer, game) {
           <select id="units">
             <option value="kmh">km/h</option>
             <option value="mph">mph</option>
+          </select>
+        </label>
+        <!-- STEP B2 NEW: biome picker -->
+        <label class="row">Biome
+          <select id="biome">
+            <option value="forest">Forest</option>
+            <option value="desert">Desert</option>
+            <option value="snow">Snow</option>
           </select>
         </label>
         <label class="row">Weather
@@ -130,6 +138,13 @@ export function createUI(renderer, game) {
     unitSel.blur();
   });
 
+  // STEP B2 NEW: biome picker (main.js rebuilds the world)
+  const biomeSel = menu.querySelector('#biome');
+  biomeSel.addEventListener('change', () => {
+    game.setBiome(biomeSel.value);
+    biomeSel.blur();
+  });
+
   // Weather, time of day and day cycle
   const weatherSel = menu.querySelector('#weather');
   const timeInp = menu.querySelector('#time');
@@ -168,6 +183,7 @@ export function createUI(renderer, game) {
     // Re-read everything that something else may have changed while we were away
     unitSel.value = getSpeedUnit();
     qSel.value = quality.level;
+    biomeSel.value = CONFIG.biome.current;              // STEP B2 NEW
     weatherSel.value = game.weatherState.type;
     timeInp.value = game.env.time;
     clock.textContent = clockText(game.env.time);

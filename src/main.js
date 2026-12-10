@@ -11,7 +11,7 @@ import { applyRoadStyle } from './world/roadStyle.js';
 import { createVehicle, updateVehicle } from './vehicle.js';
 import { createCar, disposeCar, setCarLights } from './carFactory.js';
 import { createGarage } from './garage.js';
-import { loadGarage, saveGarage } from './save.js';
+import { loadGarage, saveGarage, loadBiome, saveBiome } from './save.js';   // STEP B3 CHANGED
 import { createEnvironment } from './environment.js';
 import { createWeather } from './weather.js';
 import { autopilot, driveAutopilot } from './autopilot.js';
@@ -72,10 +72,13 @@ function setWeather(name) {
   weather.set(name);
 }
 
-// The menu gets newRoad. It is a function declaration (hoisted),
-// so it can be passed here even though it is defined further down.
+// STEP B3 NEW: restore the saved biome BEFORE the menu and the chunks are built
+CONFIG.biome.current = loadBiome(CONFIG.biome.current, Object.keys(CONFIG.biomes));
+
+// The menu gets newRoad and setBiome. They are function declarations (hoisted),
+// so they can be passed here even though they are defined further down.
 // createUI must still run BEFORE createGarage (it makes the garage slot).
-createUI(renderer, { env, weatherState, setWeather, newRoad });
+createUI(renderer, { env, weatherState, setWeather, newRoad, setBiome });   // STEP B2 CHANGED
 const updateHud = createHud();
 
 // Headlights have three modes. L cycles AUTO -> ON -> OFF -> AUTO.
@@ -125,6 +128,14 @@ const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
 let roadS = 0;   // car's distance along the road (also the starting point of the next search)
 
 let warmup = 60; // frames to run normally even while the menu is showing
+
+// STEP B2 NEW: switch the biome while the game is running
+function setBiome(name) {
+  CONFIG.biome.current = name;                 // 1. choose the preset
+  chunkManager.reset();                        // 2. dispose the old chunks
+  chunkManager.update(vehicle.x, vehicle.z);   // 3. build them again with the new colours and props
+  saveBiome(name);                             // 4. remember it   // STEP B3 NEW
+}
 
 // Build a brand-new road and put the car back on it.
 // The ORDER matters: each step needs what the step before it made.
