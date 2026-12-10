@@ -36,6 +36,8 @@ export const CONFIG = {
 
   roadMarks: { period: 10, dash: 4, lineWidth: 0.15, edgeInset: 0.35, edgeColor: '#ffffff', centreColor: '#ffffff', asphalt: '#3d3d45' },   // STEP G4 NEW: metres. period = one dash + gap; edgeInset = line distance from the road edge. For yellow centre: centreColor '#f2c200'
 
+  offRoad: { blend: 0.6, rate: 10, slower: 0.25, topLoss: 0.1 },   // STEP G5 CHANGED: slower = share of acceleration lost on grass (time to full speed becomes 1/(1-slower) times longer); topLoss = share of top speed lost on grass
+
   // The new heading-integrated road
   roadCurve: {
     windiness: 1,         // 0 = dead straight, 1 = full-strength bends

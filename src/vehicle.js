@@ -1,23 +1,38 @@
 import { CONFIG } from './config.js';
 
 // CHANGED: world-space state. Start position and heading are passed in.
+// STEP G5 NEW: roadDist = distance to the road centre (set by main.js each frame),
+// surface = 0 on the road .. 1 on grass (smoothed).
 export function createVehicle(x = 0, z = 0, yaw = 0) {
-  return { x, z, yaw, speed: 0, steerAngle: 0 };
+  return { x, z, yaw, speed: 0, steerAngle: 0, roadDist: 0, surface: 0 };
 }
 
 export function updateVehicle(v, input, dt) {
   const c = CONFIG.vehicle;
 
+  // STEP G5 NEW: how much of the car is on grass. Road edge is at half the road width.
+  const o = CONFIG.offRoad;
+  const edge = CONFIG.road.width / 2;
+  const far = v.roadDist === Infinity ? 1 : Math.min(1, Math.max(0, (v.roadDist - edge) / o.blend));
+  const wantSurface = far * far * (3 - 2 * far);                  // smoothstep 0..1
+  v.surface += (wantSurface - v.surface) * Math.min(1, o.rate * dt);
+
+  // STEP G5 CHANGED: scaling accel AND drag by the same factor keeps the top speed but
+  // makes the car take longer to reach it. topLoss then lowers the top speed a little.
+  const k = 1 - o.slower * v.surface;
+  const accel = c.accel * k * (1 - o.topLoss * v.surface);
+  const drag = c.drag * k;
+
   // STEP 2 CHANGED: while the handbrake is held, the throttle is ignored
   const throttle = input.handbrake ? 0 : input.throttle;
 
   // UNCHANGED: throttle, brake, reverse, drag
-  let push = throttle * c.accel;
+  let push = throttle * accel;
   if (input.brake > 0) {
     push -= input.brake * (v.speed > 0.5 ? c.brakePower : c.reverseAccel);
   }
   v.speed += push * dt;
-  v.speed -= c.drag * v.speed * dt;
+  v.speed -= drag * v.speed * dt;
 
   // STEP 2 NEW: handbrake pulls speed toward zero, but never past it (no reversing)
   if (input.handbrake) {

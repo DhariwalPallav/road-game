@@ -143,6 +143,8 @@ function newRoad(styleName) {
   vehicle.yaw = p.theta;
   vehicle.speed = 0;
   vehicle.steerAngle = 0;
+  vehicle.roadDist = 0;                       // STEP G5 NEW: start on the road
+  vehicle.surface = 0;                        // STEP G5 NEW
   roadS = 0;                                  // STEP R7: the search restarts at the start line
   autopilot.on = false;                       // old autopilot/cruise state belongs to the old road
   cruise.on = false;
@@ -177,6 +179,7 @@ if (DEBUG) {
   const rd = gui.addFolder('Road');
   rd.add(readout, 's').name('s along road (m)').listen();
   rd.add(readout, 'offset').name('offset (+ = left)').listen();
+  rd.add(vehicle, 'surface', 0, 1).name('surface (0 road, 1 grass)').listen();   // STEP G5 NEW
   const f = gui.addFolder('Vehicle');
   f.add(CONFIG.vehicle, 'accel', 5, 60);
   f.add(CONFIG.vehicle, 'drag', 0.05, 1);
@@ -234,6 +237,9 @@ if (DEBUG) {
   cr.add(CONFIG.cruise, 'overspeed', 0, 6);
   const au = gui.addFolder('Audio');
   au.add(CONFIG.audio, 'master', 0, 1);
+  const orf = gui.addFolder('Off road');                       // STEP G5 CHANGED: sliders for the two new numbers
+  orf.add(CONFIG.offRoad, 'slower', 0, 0.7);
+  orf.add(CONFIG.offRoad, 'topLoss', 0, 0.4);
 }
 
 // 4. Game loop with delta time
@@ -280,6 +286,7 @@ function frame(now) {
       controls.brake = Math.max(controls.brake, cc.brake);
     }
   }
+  vehicle.roadDist = carRoad.dist;                                 // STEP G5 NEW: last frame's distance to the road centre
   updateVehicle(vehicle, controls, dt);
   readout.speed = vehicle.speed;
 
@@ -314,7 +321,8 @@ function frame(now) {
   const hFront = heightAt(car.position.x + fx * L / 2, car.position.z + fz * L / 2);
   const hRear  = heightAt(car.position.x - fx * L / 2, car.position.z - fz * L / 2);
   const hMid   = heightAt(car.position.x, car.position.z);
-  car.position.y = Math.max(hMid, (hFront + hRear) / 2);
+  car.position.y = Math.max(hMid, (hFront + hRear) / 2)
+                 + CONFIG.road.lift * (1 - vehicle.surface);       // STEP G5 CHANGED: on the asphalt the car rides on the raised ribbon
   const targetPitch = Math.atan2(hFront - hRear, L);
   car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
 
