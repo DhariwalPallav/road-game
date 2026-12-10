@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { mulberry32 } from './world/noise.js';   // STEP S1c NEW
+
+// Sun, moon and stars. They sit in one group that follows the camera,
+// so you can never drive closer to them.
+
+// "Sky object" material: ignores fog and tone mapping, never writes depth (hills can still hide it)
+const flat = (color) => new THREE.MeshBasicMaterial({
+  color, fog: false, toneMapped: false, transparent: true, depthWrite: false,
+});
+
+function makeStars(count, radius) {
+  const pos = new Float32Array(count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    // random direction in the upper half of the sky
+    v.set(Math.random() * 2 - 1, Math.random() * 0.95 + 0.05, Math.random() * 2 - 1)
+      .normalize().multiplyScalar(radius);
+    v.toArray(pos, i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color: 0xffffff, size: CONFIG.sky.starSize, sizeAttenuation: false,
+    fog: false, transparent: true, depthWrite: false,
+  });
+  return new THREE.Points(geo, mat);   // all stars = one draw call
+}
+
+// STEP S1b NEW: a soft round halo, drawn once into a small canvas (no download)
+function makeGlow(size, opacity) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), opacity, blending: THREE.AdditiveBlending,
+    fog: false, toneMapped: false, transparent: true, depthWrite: false,
+  }));
+  sprite.scale.setScalar(size);
+  return sprite;
+}
+
+// STEP S1c NEW: paint the moon's face once (dark patches + craters)
+function makeMoonTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext('2d');
+  const rng = mulberry32(7);   // fixed seed: the same moon every time
+
+  const spot = (x, y, r, inner, outer) => {   // a soft round patch
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, inner);
+    grad.addColorStop(1, outer);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+
+  g.fillStyle = '#e9edf6';
+  g.fillRect(0, 0, 256, 256);
+
+  // large dark "seas": [x, y, radius]
+  for (const [x, y, r] of [[90, 80, 55], [140, 105, 42], [170, 65, 28], [75, 150, 34], [150, 175, 24]]) {
+    spot(x, y, r, 'rgba(120,132,160,0.65)', 'rgba(120,132,160,0)');
+  }
+
+  // craters: a dark bowl with a bright rim on one side
+  for (let i = 0; i < 28; i++) {
+    const x = 20 + rng() * 216, y = 20 + rng() * 216;
+    const r = 4 + rng() * rng() * 18;
+    spot(x, y, r, 'rgba(130,140,165,0.55)', 'rgba(150,160,185,0.35)');
+    g.strokeStyle = 'rgba(255,255,255,0.8)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(x, y, r, 0.1 * Math.PI, 0.9 * Math.PI);
+    g.stroke();
+  }
+
+  // darker edge, so the flat disc looks round
+  const limb = g.createRadialGradient(128, 128, 70, 128, 128, 128);
+  limb.addColorStop(0, 'rgba(90,105,140,0)');
+  limb.addColorStop(1, 'rgba(90,105,140,0.45)');
+  g.fillStyle = limb;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;   // keep the painted colours true
+  return tex;
+}
+
+export function createSky(scene) {
+  const { radius, sunSize, moonSize, stars: count } = CONFIG.sky;
+  const group = new THREE.Group();
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(sunSize, 16, 12), flat(0xfff1c1));
+  // STEP S1c CHANGED: a flat painted disc instead of a plain ball
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(moonSize, 32), flat(0xffffff));
+  moon.material.map = makeMoonTexture();
+  const stars = makeStars(count, radius);
+  // STEP S1b NEW: each glow is a child of its disc, so it moves and hides with it
+  const { glowSize, sunGlow, moonGlow, sunLow, sunHigh } = CONFIG.sky;
+  const halo = makeGlow(sunSize * glowSize, sunGlow);
+  const moonHalo = makeGlow(moonSize * glowSize, moonGlow);
+  moonHalo.material.color.set(0xbfd0ff);
+  sunDisc.add(halo);
+  moon.add(moonHalo);
+  const low = new THREE.Color(sunLow);
+  const high = new THREE.Color(sunHigh);
+  group.add(sunDisc, moon, stars);
+  group.traverse((o) => { o.frustumCulled = false; });
+  scene.add(group);
+
+  const dir = new THREE.Vector3();
+  return {
+    // angle: the sun's position on its circle. darkness: 0 day .. 1 night
+    update(angle, darkness) {
+      const x = -Math.cos(angle) * 50;     // STEP S1b CHANGED: rises on the LEFT, sets on the RIGHT
+      const y = Math.sin(angle) * 50;
+      sunDisc.position.copy(dir.set(x, y, CONFIG.sky.forward).normalize()).multiplyScalar(radius);
+      moon.position.copy(dir.set(-x, -y, CONFIG.sky.forward).normalize()).multiplyScalar(radius);
+      moon.lookAt(group.position);       // STEP S1c NEW: the disc faces the camera
+      sunDisc.visible = y > -3;
+      moon.visible = y < 3;              // the moon is opposite the sun
+      stars.material.opacity = darkness;
+      stars.visible = darkness > 0.01;
+      // STEP S1b NEW: orange near the horizon, pale when high
+      const height = THREE.MathUtils.smoothstep(Math.sin(angle), 0, 0.6);
+      sunDisc.material.color.copy(low).lerp(high, height);
+      halo.material.color.copy(sunDisc.material.color);
+    },
+    follow(camera) {
+      group.position.copy(camera.position);
+    },
+  };
+}

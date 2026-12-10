@@ -119,7 +119,7 @@ export const CONFIG = {
 
   // STEP B1 CHANGED: one fixed biome for the whole world (replaces biomeNoise and the old blend)
   biome: {
-    current: 'snow',   // 'forest' | 'desert' | 'snow'
+    current: 'forest',   // 'forest' | 'desert' | 'snow'
   },
 
   // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
@@ -134,6 +134,24 @@ export const CONFIG = {
     roadClear: 10,      // nothing grows closer than this to the road centre
     scaleMin: 0.7,      // STEP B1 CHANGED: densities moved into `biomes`
     scaleMax: 1.5,
+  },
+
+  // STEP S1 NEW: sun, moon, stars
+  sky: {
+    radius: 400,     // metres from the camera (camera sees up to 1000)
+    sunSize: 14,
+    moonSize: 13,     // STEP S1c CHANGED: bigger, so the craters can be seen
+    stars: 600,
+    starSize: 2,     // pixels
+    forward: -60,    // more negative = sun and moon appear further ahead of you
+    // STEP S1b NEW: natural colours and glow
+    sunLow: 0xff9a4d,     // disc colour near the horizon
+    sunHigh: 0xfff4d6,    // disc colour high in the sky
+    lightLow: 0xffb27a,   // sunlight colour near the horizon
+    lightHigh: 0xffffff,  // sunlight colour high in the sky
+    glowSize: 5,          // glow width = disc radius times this (moon halo stays about the same size)
+    sunGlow: 0,           // glow strength 0..1 (0 = crisp disc, no halo)
+    moonGlow: 0.25,
   },
 
   weather: {

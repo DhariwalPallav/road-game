@@ -350,6 +350,7 @@ function frame(now) {
   updateAudio(vehicle.speed);
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed), vehicle.yaw);
+  env.followCamera(camera);   // STEP S1 NEW: the sky stays around the camera
   weather.update(dt);
 
   renderer.render(scene, camera);

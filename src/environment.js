@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { createSky } from './sky.js';   // STEP S1 NEW
 
 // time: 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
 const day = new THREE.Color(CONFIG.skyColor);
@@ -14,7 +15,13 @@ const KEYS = [
   { t: 1.00, sky: new THREE.Color(0x0b1026), sun: 0,   amb: 0.15 },
 ];
 
+// STEP S1b NEW: sunlight colours (made once, reused every frame)
+const lightLow = new THREE.Color(CONFIG.sky.lightLow);
+const lightHigh = new THREE.Color(CONFIG.sky.lightHigh);
+
 export function createEnvironment(scene, sun, ambient) {
+  const sky = createSky(scene);   // STEP S1 NEW
+
   return {
     time: CONFIG.time.start,
     darkness: 0,   // 0 = full day .. 1 = full night (read by the headlights)
@@ -40,7 +47,17 @@ export function createEnvironment(scene, sun, ambient) {
 
       // sun rises at time 0.25, peaks at 0.5, sets at 0.75
       const angle = (this.time - 0.25) * Math.PI * 2;
-      sun.position.set(Math.cos(angle) * 50, Math.sin(angle) * 50, 10);
+      sun.position.set(-Math.cos(angle) * 50, Math.sin(angle) * 50, 10);   // STEP S1b CHANGED: left to right
+      // STEP S1b NEW: warmer light when the sun is low
+      const height = THREE.MathUtils.smoothstep(Math.sin(angle), 0, 0.6);
+      sun.color.copy(lightLow).lerp(lightHigh, height);
+
+      sky.update(angle, this.darkness);   // STEP S1 NEW
+    },
+
+    // STEP S1 NEW
+    followCamera(camera) {
+      sky.follow(camera);
     },
   };
 }
