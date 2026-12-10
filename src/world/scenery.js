@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { mulberry32 } from './noise.js';
 import { nearestRoad } from './roadCurve.js';              // STEP R3 CHANGED
-import { biomeAt } from './biomes.js';
+import { currentBiome } from './biomes.js';                // STEP B1 CHANGED (was biomeAt)
 
 // Shared by every chunk: built once, never disposed while the game runs.
 function paint(geo, hex) {
@@ -13,9 +13,18 @@ function paint(geo, hex) {
   geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   return geo;
 }
+
+// STEP B1 CHANGED: one tree shape per crown colour, built the first time it is needed, then reused
 const trunk = paint(new THREE.CylinderGeometry(0.2, 0.3, 1.2, 5).translate(0, 0.6, 0), 0x5a3d2b);
-const crown = paint(new THREE.ConeGeometry(1.4, 3.5, 6).translate(0, 2.95, 0), 0x2f6b3a);
-const treeGeo = mergeGeometries([trunk, crown]);   // one shape = one draw call
+const treeCache = new Map();
+function treeGeoFor(crownHex) {
+  if (!treeCache.has(crownHex)) {
+    const crown = paint(new THREE.ConeGeometry(1.4, 3.5, 6).translate(0, 2.95, 0), crownHex);
+    treeCache.set(crownHex, mergeGeometries([trunk, crown]));   // one shape = one draw call
+  }
+  return treeCache.get(crownHex);
+}
+
 const rockGeo = new THREE.DodecahedronGeometry(1, 0).scale(1, 0.6, 1).translate(0, 0.3, 0);
 const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7f73, flatShading: true });
@@ -34,6 +43,7 @@ function makeInstances(geo, mat, matrices) {
 export function createScenery(cx, cz, heightAt) {
   const { size } = CONFIG.chunk;
   const s = CONFIG.scenery;
+  const biome = currentBiome();                            // STEP B1 NEW
   const rng = mulberry32(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ CONFIG.noise.seed);
   const trees = [];
   const rocks = [];
@@ -52,10 +62,10 @@ export function createScenery(cx, cz, heightAt) {
       nearestRoad(wx, wz, roadHit);
       if (roadHit.dist < s.roadClear) continue;
 
-      const b = biomeAt(wx, wz);                         // STEP R3 CHANGED: x and z
+      // STEP B1 CHANGED: the preset decides. chance 0..treeDensity = tree, the next slice = rock
       let list = null;
-      if (b < s.treeBiomeMax && chance < s.treeDensity) list = trees;
-      else if (b > s.rockBiomeMin && chance < s.rockDensity) list = rocks;
+      if (chance < biome.treeDensity) list = trees;
+      else if (chance < biome.treeDensity + biome.rockDensity) list = rocks;
       if (!list) continue;
 
       dummy.position.set(lx, heightAt(wx, wz), lz);
@@ -65,6 +75,6 @@ export function createScenery(cx, cz, heightAt) {
       list.push(dummy.matrix.clone());
     }
   }
-  return [makeInstances(treeGeo, treeMat, trees), makeInstances(rockGeo, rockMat, rocks)]
+  return [makeInstances(treeGeoFor(biome.crown), treeMat, trees), makeInstances(rockGeo, rockMat, rocks)]   // STEP B1 CHANGED
     .filter(Boolean);
 }

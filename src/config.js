@@ -117,23 +117,22 @@ export const CONFIG = {
     dayLength: 600 
   },
 
-  biomeNoise: { frequency: 0.002, octaves: 1, lacunarity: 2, gain: 0.5 },  // slow: features about 500 m wide
-
+  // STEP B1 CHANGED: one fixed biome for the whole world (replaces biomeNoise and the old blend)
   biome: {
-    forestColor: 0x5f8f4e,
-    desertColor: 0xd9b26f,
-    blend: 0.25,     // noise range over which forest fades to desert (bigger = softer)
-    yOffset: 10,     // no longer used since R3 (biomes use x and z now)
+    current: 'snow',   // 'forest' | 'desert' | 'snow'
+  },
+
+  // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
+  biomes: {
+    forest: { ground: 0x5f8f4e, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0 },
+    desert: { ground: 0xd9b26f, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25 },
+    snow:   { ground: 0xdde6ee, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08 },
   },
 
   scenery: {
     spacing: 8,         // metres between candidate spots (smaller = denser, slower)
     roadClear: 10,      // nothing grows closer than this to the road centre
-    treeDensity: 0.7,   // chance a forest spot gets a tree
-    rockDensity: 0.25,  // chance a desert spot gets a rock
-    treeBiomeMax: 0.4,  // trees only where biomeAt is below this
-    rockBiomeMin: 0.6,  // rocks only where biomeAt is above this
-    scaleMin: 0.7,
+    scaleMin: 0.7,      // STEP B1 CHANGED: densities moved into `biomes`
     scaleMax: 1.5,
   },
 

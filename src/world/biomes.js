@@ -1,21 +1,15 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { createFbm } from './noise.js';
 
-const fbm = createFbm(CONFIG.noise.seed + 2);   // own seed: independent of hills and road
-const forest = new THREE.Color(CONFIG.biome.forestColor);
-const desert = new THREE.Color(CONFIG.biome.desertColor);
+// STEP B1 CHANGED: no more noise mixing. The whole world uses ONE biome preset.
 
-// STEP R3 CHANGED: 0 = forest, 1 = desert. Now depends on the map position (x, z), not on
-// distance along z, because the road no longer runs along -z.
-// (CONFIG.biome.yOffset is not used any more.)
-export function biomeAt(x, z) {
-  const n = fbm(x, z, CONFIG.biomeNoise);
-  const b = CONFIG.biome.blend;
-  return THREE.MathUtils.smoothstep(n, -b, b);
+// The preset that is selected now (falls back to forest if the name is misspelled).
+export function currentBiome() {
+  return CONFIG.biomes[CONFIG.biome.current] ?? CONFIG.biomes.forest;
 }
 
-// Writes the ground color for world position (x, z) into `target` (no new objects).
-export function groundColorAt(x, z, target) {            // STEP R3 CHANGED: takes x and z
-  return target.copy(forest).lerp(desert, biomeAt(x, z));
+// Writes the ground colour into `target` (no new objects).
+// x and z are not needed now, but chunks.js passes them, so the signature stays the same.
+export function groundColorAt(x, z, target) {
+  return target.set(currentBiome().ground);   // STEP B1 CHANGED
 }
