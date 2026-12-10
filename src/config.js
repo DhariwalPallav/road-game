@@ -34,6 +34,8 @@ export const CONFIG = {
 
   roadShoulder: { width: 6, color: 0x6e665c, strength: 0.75, darken: 0.8, gravelMix: 0.3 },   // STEP G3 CHANGED: darken = local ground colour times this; gravelMix = how much gravel colour is added (0..1)
 
+  roadMarks: { period: 10, dash: 4, lineWidth: 0.15, edgeInset: 0.35, edgeColor: '#ffffff', centreColor: '#ffffff', asphalt: '#3d3d45' },   // STEP G4 NEW: metres. period = one dash + gap; edgeInset = line distance from the road edge. For yellow centre: centreColor '#f2c200'
+
   // The new heading-integrated road
   roadCurve: {
     windiness: 1,         // 0 = dead straight, 1 = full-strength bends
