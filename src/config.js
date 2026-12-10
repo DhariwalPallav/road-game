@@ -26,7 +26,7 @@ export const CONFIG = {
 
   patch: { size: 100, segments: 64, heightScale: 30, x: 70, z: -60 },
 
-  chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: true },
+  chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: false },   // STEP G7 CHANGED: false = smooth ground
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05, smoothLength: 100, smoothStep: 5 },
 
@@ -114,7 +114,8 @@ export const CONFIG = {
 
   time: { 
     start: 0.35, 
-    dayLength: 600 
+    dayLength: 600,
+    duskLight: 0.9,     // STEP G6 NEW: soft fill light at sunrise and sunset (was 0.35)
   },
 
   // STEP B1 CHANGED: one fixed biome for the whole world (replaces biomeNoise and the old blend)
@@ -124,9 +125,16 @@ export const CONFIG = {
 
   // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
   biomes: {
-    forest: { ground: 0x5f8f4e, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0 },
-    desert: { ground: 0xd9b26f, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25 },
-    snow:   { ground: 0xdde6ee, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08 },
+    forest: { ground: 0x5f8f4e, patch: 0x8d9440, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0 },
+    desert: { ground: 0xd9b26f, patch: 0xbd8a52, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25 },
+    snow:   { ground: 0xdde6ee, patch: 0xbccbe2, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08 },
+  },
+
+  // STEP G6 NEW: colour patches on the ground
+  groundPatch: {
+    large: { frequency: 0.012, octaves: 3, lacunarity: 2, gain: 0.5 },   // patches tens of metres wide
+    fine:  { frequency: 0.11,  octaves: 1, lacunarity: 2, gain: 0.5 },   // speckle a few metres wide
+    fineStrength: 0.14,   // 0 = no speckle
   },
 
   scenery: {
@@ -152,6 +160,24 @@ export const CONFIG = {
     glowSize: 5,          // glow width = disc radius times this (moon halo stays about the same size)
     sunGlow: 0,           // glow strength 0..1 (0 = crisp disc, no halo)
     moonGlow: 0.25,
+    cloudRadius: 340,     // nearer than the sun and moon, so clouds cover them
+    cloudScale: 1.6,      // STEP S4 NEW: bigger number = smaller, busier clouds
+    cloudOctaves: 5,      // noise layers; use 3 for weak devices
+    cloudWind: 0.012,     // how fast clouds move
+    topDay: 0x4f86d0,     // STEP S4 NEW: colour straight up, by time of day
+    topDusk: 0x5d6aa8,
+    topNight: 0x050818,
+    cloudNight: 0x252d4a, // STEP S3 NEW: cloud colour at night
+    overcast: 0x7d8794,   // grey the daytime sky turns toward
+  },
+
+  // STEP S2 NEW: what the sky looks like in each weather
+  // cover = share of sky with cloud (0..1), veil = sun/moon visibility, stars = star visibility, overcast = how grey the sky turns
+  skyWeather: {
+    clear: { cover: 0.38, color: 0xffffff, opacity: 0.9,  veil: 1,    stars: 1,    overcast: 0 },
+    fog:   { cover: 0.35, color: 0xeeeaea, opacity: 0.5,  veil: 0.9,  stars: 0.4,  overcast: 0 },
+    rain:  { cover: 0.95, color: 0x848d9c, opacity: 0.95, veil: 0.15, stars: 0.05, overcast: 0.65 },
+    snow:  { cover: 0.75, color: 0xe3e9f2, opacity: 0.85, veil: 0.35, stars: 0.15, overcast: 0.35 },
   },
 
   weather: {

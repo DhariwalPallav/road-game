@@ -7,10 +7,10 @@ const day = new THREE.Color(CONFIG.skyColor);
 const KEYS = [
   { t: 0.00, sky: new THREE.Color(0x0b1026), sun: 0,   amb: 0.15 },
   { t: 0.23, sky: new THREE.Color(0x0b1026), sun: 0,   amb: 0.15 },
-  { t: 0.27, sky: new THREE.Color(0xf2a65a), sun: 1,   amb: 0.35 },
+  { t: 0.27, sky: new THREE.Color(0xf2a65a), sun: 1,   amb: CONFIG.time.duskLight },   // STEP G6 CHANGED
   { t: 0.35, sky: day,                       sun: 3,   amb: 0.5  },
   { t: 0.65, sky: day,                       sun: 3,   amb: 0.5  },
-  { t: 0.73, sky: new THREE.Color(0xf2784b), sun: 1,   amb: 0.35 },
+  { t: 0.73, sky: new THREE.Color(0xf2784b), sun: 1,   amb: CONFIG.time.duskLight },   // STEP G6 CHANGED
   { t: 0.77, sky: new THREE.Color(0x0b1026), sun: 0,   amb: 0.15 },
   { t: 1.00, sky: new THREE.Color(0x0b1026), sun: 0,   amb: 0.15 },
 ];
@@ -19,6 +19,9 @@ const KEYS = [
 const lightLow = new THREE.Color(CONFIG.sky.lightLow);
 const lightHigh = new THREE.Color(CONFIG.sky.lightHigh);
 
+const overcast = new THREE.Color(CONFIG.sky.overcast);   // STEP S2 NEW
+const grey = new THREE.Color();
+
 export function createEnvironment(scene, sun, ambient) {
   const sky = createSky(scene);   // STEP S1 NEW
 
@@ -26,6 +29,7 @@ export function createEnvironment(scene, sun, ambient) {
     time: CONFIG.time.start,
     darkness: 0,   // 0 = full day .. 1 = full night (read by the headlights)
     cycle: true,   // STEP 7 NEW: false freezes the time of day
+    weather: 'clear',   // STEP S2 NEW: set by main.js
 
     update(dt) {
       // STEP 7 CHANGED: time only advances while the day cycle is on
@@ -38,12 +42,16 @@ export function createEnvironment(scene, sun, ambient) {
       const k = (this.time - a.t) / (b.t - a.t);   // 0..1 between them
 
       scene.background.copy(a.sky).lerp(b.sky, k);
-      scene.fog.color.copy(scene.background);       // fog must match the sky
       sun.intensity = a.sun + (b.sun - a.sun) * k;
       ambient.intensity = a.amb + (b.amb - a.amb) * k;
 
       // sun intensity 1 or more = day (0), sun intensity 0 = night (1)
       this.darkness = 1 - Math.min(1, sun.intensity);
+
+      // STEP S2 NEW: bad weather greys the sky, then the fog copies the final sky colour
+      grey.copy(overcast).multiplyScalar(1 - 0.85 * this.darkness);
+      scene.background.lerp(grey, CONFIG.skyWeather[this.weather].overcast);
+      scene.fog.color.copy(scene.background);
 
       // sun rises at time 0.25, peaks at 0.5, sets at 0.75
       const angle = (this.time - 0.25) * Math.PI * 2;
@@ -52,7 +60,7 @@ export function createEnvironment(scene, sun, ambient) {
       const height = THREE.MathUtils.smoothstep(Math.sin(angle), 0, 0.6);
       sun.color.copy(lightLow).lerp(lightHigh, height);
 
-      sky.update(angle, this.darkness);   // STEP S1 NEW
+      sky.update(angle, this.darkness, this.weather, dt, scene.background);   // STEP S4 CHANGED
     },
 
     // STEP S1 NEW

@@ -70,6 +70,8 @@ const weatherState = { type: 'clear' };
 function setWeather(name) {
   weatherState.type = name;
   weather.set(name);
+  env.weather = name;   // STEP S2 NEW
+  env.update(0);        // STEP S2 NEW: refresh the sky now, even while paused
 }
 
 // STEP B3 NEW: restore the saved biome BEFORE the menu and the chunks are built
@@ -222,7 +224,7 @@ if (DEBUG) {
   // Uses the shared weatherState; .listen() follows menu changes
   w.add(weatherState, 'type', ['clear', 'fog', 'rain', 'snow'])
     .listen()
-    .onChange((name) => weather.set(name));
+    .onChange(setWeather);   // STEP S2 CHANGED
   const a = gui.addFolder('Autopilot (P)');
   a.add(autopilot, 'on').listen();
   a.add(autopilot, 'offset').name('offset from centre (m)').listen();

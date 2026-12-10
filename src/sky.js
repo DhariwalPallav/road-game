@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mulberry32 } from './world/noise.js';   // STEP S1c NEW
+import { createClouds, createGradient } from './clouds.js';   // STEP S4 CHANGED
 
 // Sun, moon and stars. They sit in one group that follows the camera,
 // so you can never drive closer to them.
@@ -113,14 +114,27 @@ export function createSky(scene) {
   moon.add(moonHalo);
   const low = new THREE.Color(sunLow);
   const high = new THREE.Color(sunHigh);
-  group.add(sunDisc, moon, stars);
+  const clouds = createClouds();                      // STEP S2 NEW
+  const cloudColor = new THREE.Color();
+  const warm = new THREE.Color();                             // STEP S3 NEW
+  const night = new THREE.Color(CONFIG.sky.cloudNight);       // STEP S3 NEW
+  const gradient = createGradient();                          // STEP S4 NEW
+  const dayTop = new THREE.Color(CONFIG.sky.topDay);
+  const duskTop = new THREE.Color(CONFIG.sky.topDusk);
+  const nightTop = new THREE.Color(CONFIG.sky.topNight);
+  const top = new THREE.Color();
+  const greyTop = new THREE.Color();
+  const shade = new THREE.Color();
+  group.add(gradient.mesh, sunDisc, moon, stars, clouds.mesh);   // STEP S4 CHANGED
   group.traverse((o) => { o.frustumCulled = false; });
+  // STEP S3 NEW: draw order (far to near): sun, moon, stars first, clouds on top of them
+  for (const o of [sunDisc, halo, moon, moonHalo, stars]) o.renderOrder = -2;
   scene.add(group);
 
   const dir = new THREE.Vector3();
   return {
     // angle: the sun's position on its circle. darkness: 0 day .. 1 night
-    update(angle, darkness) {
+    update(angle, darkness, weather, dt, horizon) {   // STEP S4 CHANGED
       const x = -Math.cos(angle) * 50;     // STEP S1b CHANGED: rises on the LEFT, sets on the RIGHT
       const y = Math.sin(angle) * 50;
       sunDisc.position.copy(dir.set(x, y, CONFIG.sky.forward).normalize()).multiplyScalar(radius);
@@ -128,12 +142,36 @@ export function createSky(scene) {
       moon.lookAt(group.position);       // STEP S1c NEW: the disc faces the camera
       sunDisc.visible = y > -3;
       moon.visible = y < 3;              // the moon is opposite the sun
-      stars.material.opacity = darkness;
+      // STEP S2 CHANGED: weather fades the stars, sun and moon
+      const w = CONFIG.skyWeather[weather];
+      stars.material.opacity = darkness * w.stars;
       stars.visible = darkness > 0.01;
-      // STEP S1b NEW: orange near the horizon, pale when high
+      sunDisc.material.opacity = w.veil;
+      moon.material.opacity = w.veil;
+      halo.material.opacity = sunGlow * w.veil;
+      moonHalo.material.opacity = moonGlow * w.veil;
+
+      // STEP S1b: sun is orange near the horizon, pale when high
       const height = THREE.MathUtils.smoothstep(Math.sin(angle), 0, 0.6);
       sunDisc.material.color.copy(low).lerp(high, height);
       halo.material.color.copy(sunDisc.material.color);
+
+      // STEP S3 CHANGED: white by day, warm at sunrise/sunset, dim blue at night
+      const low01 = (1 - height) * (1 - darkness);
+      cloudColor.set(w.color);
+      cloudColor.lerp(warm.copy(low).multiply(cloudColor), low01 * 0.7);
+      cloudColor.lerp(night, darkness);
+      // STEP S4 NEW: colour at the top of the sky: day -> dusk -> night, greyer in bad weather
+      top.copy(dayTop).lerp(duskTop, low01).lerp(nightTop, darkness);
+      greyTop.copy(horizon).multiplyScalar(0.7);
+      top.lerp(greyTop, w.overcast);
+      gradient.uniforms.horizon.value.copy(horizon);   // same as the fog, so hills blend in
+      gradient.uniforms.top.value.copy(top);
+
+      // STEP S4 CHANGED: the shaded side of a cloud takes some of the sky colour
+      shade.copy(cloudColor).lerp(top, 0.5);
+      clouds.set(w.cover, cloudColor, shade, w.opacity);
+      clouds.drift(dt);
     },
     follow(camera) {
       group.position.copy(camera.position);
