@@ -5,6 +5,7 @@ import { rawHeight } from './terrain.js';
 import { roadHeightSmooth, resetRoadHeight } from './roadHeight.js';
 import { groundColorAt } from './biomes.js';
 import { createScenery } from './scenery.js';
+import { groundTexture } from './groundTexture.js';   // STEP G10 NEW
 
 const material = new THREE.MeshStandardMaterial({
   color: 0xffffff,
@@ -128,6 +129,11 @@ export function createChunk(cx, cz) {
     colors[i * 3 + 2] = c.b;
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  // STEP G10 NEW: the detail picture for this biome
+  const detail = groundTexture(CONFIG.biome.current);
+  material.map = detail.map;
+  material.color.setScalar(detail.boost);
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(offsetX, 0, offsetZ);

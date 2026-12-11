@@ -130,6 +130,17 @@ export const CONFIG = {
     snow:   { ground: 0xdde6ee, patch: 0xbccbe2, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08, grass: 0.08, bush: 0.15, flowers: false },
   },
 
+  // STEP G10 NEW: fine detail on the ground. count = strokes per tile, length/width in pixels,
+  // contrast = how strong (0..1). One tile of 256 pixels covers `tile` metres.
+  groundTexture: {
+    tile: 4,          // keep 64 divided by this a whole number (2, 4, 8)
+    styles: {
+      forest: { count: 2600, length: 11, width: 2,   contrast: 0.4 },
+      desert: { count: 2200, length: 2,  width: 2,   contrast: 0.35 },
+      snow:   { count: 900,  length: 3,  width: 3,   contrast: 0.18 },
+    },
+  },
+
   // STEP G6 NEW: colour patches on the ground
   groundPatch: {
     large: { frequency: 0.012, octaves: 3, lacunarity: 2, gain: 0.5 },   // patches tens of metres wide
