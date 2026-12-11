@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { mulberry32 } from './noise.js';
 import { nearestRoad } from './roadCurve.js';              // STEP R3 CHANGED
-import { currentBiome } from './biomes.js';                // STEP B1 CHANGED (was biomeAt)
+import { currentBiome, groundColorAt } from './biomes.js';   // STEP G8 CHANGED
 
 // Shared by every chunk: built once, never disposed while the game runs.
 function paint(geo, hex) {
@@ -37,6 +37,119 @@ function makeInstances(geo, mat, matrices) {
   matrices.forEach((m, i) => inst.setMatrixAt(i, m));
   inst.computeBoundingSphere();   // so the camera culls by where the instances really are
   return inst;
+}
+
+// STEP G9 CHANGED: roadside plants made of many small blades and leaves.
+
+// Builds one shape from triangles. Each is added twice (front and back) and "faces up",
+// so it is lit like the ground.
+function plantGeometry(triangles) {
+  const pos = [], col = [], nor = [];
+  for (const [a, b, c, low, high] of triangles) {
+    for (const [p, shade] of [[a, low], [b, low], [c, high], [b, low], [a, low], [c, high]]) {
+      pos.push(...p);
+      col.push(shade, shade, shade);   // multiplies the plant colour: dark base, light tip
+      nor.push(0, 1, 0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return geo;
+}
+
+// A grass clump: 7 thin blades spread over a small circle (height 1, scaled later)
+function tuftTriangles(rng) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 7) * Math.PI * 2 + rng();
+    const x = Math.cos(a), z = Math.sin(a);
+    const r = 0.15 + rng() * 0.55, w = 0.09, lean = 0.2 + rng() * 0.5;
+    return [
+      [x * r - z * w, 0, z * r + x * w],
+      [x * r + z * w, 0, z * r - x * w],
+      [x * (r + lean), 0.55 + rng() * 0.45, z * (r + lean)],
+      0.7, 1.35,
+    ];
+  });
+}
+
+// A bush: many small leaves on a low dome
+function leafTriangles(rng, count, size, lift) {
+  return Array.from({ length: count }, () => {
+    const a = rng() * Math.PI * 2, up = rng() * 1.45, r = 0.55 + rng() * 0.45;
+    const x = Math.cos(a) * Math.cos(up) * r, y = Math.sin(up) * r * 0.9 + lift, z = Math.sin(a) * Math.cos(up) * r;
+    const shade = 0.55 + y * 0.7;
+    return [[x - size, y, z], [x + size, y + size * 0.4, z + size * 0.5], [x, y + size * 1.4, z - size * 0.6],
+            shade, shade + 0.2];
+  });
+}
+
+const shapeRng = mulberry32(5);
+const tuftGeo = plantGeometry(tuftTriangles(shapeRng));
+const bushGeo = plantGeometry(leafTriangles(shapeRng, 70, 0.17, 0));
+const flowerGeo = plantGeometry(leafTriangles(shapeRng, 14, 0.07, 0.15));   // small blooms on top of a bush
+const plantMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+const flowerMat = new THREE.MeshLambertMaterial({ color: 0xf4f1e4, vertexColors: true });
+const plantColor = new THREE.Color();
+
+// Thick grass and bushes in a band beside the road. Returns a list of meshes.
+function makeRoadside(cx, cz, heightAt, biome) {
+  const { size } = CONFIG.chunk;
+  const g = CONFIG.grass;
+  const rng = mulberry32(Math.imul(cx, 19349663) ^ Math.imul(cz, 83492791) ^ 99);
+  const tufts = [], tuftColors = [], bushes = [], bushColors = [], flowers = [];
+  const block = 8;                                   // metres
+  const cells = Math.round(block / g.spacing);
+  const step = block / cells;
+
+  const place = (list, colors, wx, wz, scale, turn, tint) => {
+    dummy.position.set(wx - cx * size, heightAt(wx, wz) - 0.05, wz - cz * size);
+    dummy.rotation.y = turn;
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    const m = dummy.matrix.clone();
+    list.push(m);
+    colors.push(groundColorAt(wx, wz, plantColor).multiplyScalar(tint).clone());
+    return m;
+  };
+
+  for (let bx = -size / 2; bx < size / 2; bx += block) {
+    for (let bz = -size / 2; bz < size / 2; bz += block) {
+      const ox = cx * size + bx, oz = cz * size + bz;
+      nearestRoad(ox + block / 2, oz + block / 2, roadHit);
+      const near = roadHit.dist < g.farEdge + 6;     // skip whole blocks far from the road (saves time)
+
+      for (let i = 0; i < cells; i++) {
+        for (let j = 0; j < cells; j++) {
+          const rx = rng(), rz = rng(), chance = rng(), rSize = rng(), rTurn = rng(), rBush = rng();
+          if (!near) continue;
+          const wx = ox + (i + rx) * step, wz = oz + (j + rz) * step;
+          nearestRoad(wx, wz, roadHit);
+          const d = roadHit.dist;
+          if (d < g.roadClear || d > g.farEdge) continue;
+          const turn = rTurn * Math.PI * 2;
+
+          if (d > g.bushFrom && d < g.bushTo && rBush < biome.bush * g.bushChance) {
+            const m = place(bushes, bushColors, wx, wz, 0.4 + rSize * 0.5, turn, 0.8);
+            if (biome.flowers && rSize > 0.6) flowers.push(m);
+          } else if (chance < biome.grass) {
+            // full height near the road, shrinking to nothing at the far edge
+            const fade = 1 - THREE.MathUtils.smoothstep(d, g.farEdge * 0.55, g.farEdge);
+            if (fade > 0.15) place(tufts, tuftColors, wx, wz, g.height * fade * (0.7 + rSize * 0.6), turn, g.tint * (0.85 + rSize * 0.3));
+          }
+        }
+      }
+    }
+  }
+
+  const withColors = (geo, matrices, colors) => {
+    const mesh = makeInstances(geo, plantMat, matrices);
+    if (mesh) colors.forEach((c, i) => mesh.setColorAt(i, c));
+    return mesh;
+  };
+  return [withColors(tuftGeo, tufts, tuftColors), withColors(bushGeo, bushes, bushColors),
+          makeInstances(flowerGeo, flowerMat, flowers)];
 }
 
 // Returns an array of InstancedMesh for chunk (cx, cz). Positions are chunk-local.
@@ -75,6 +188,7 @@ export function createScenery(cx, cz, heightAt) {
       list.push(dummy.matrix.clone());
     }
   }
-  return [makeInstances(treeGeoFor(biome.crown), treeMat, trees), makeInstances(rockGeo, rockMat, rocks)]   // STEP B1 CHANGED
+  return [makeInstances(treeGeoFor(biome.crown), treeMat, trees), makeInstances(rockGeo, rockMat, rocks),
+          ...makeRoadside(cx, cz, heightAt, biome)]   // STEP G9 CHANGED
     .filter(Boolean);
 }

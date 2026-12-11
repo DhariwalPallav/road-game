@@ -70,40 +70,55 @@ function shoulderAmount(x, z) {
   return strength * (1 - THREE.MathUtils.smoothstep(hit.dist, edge, edge + sw));
 }
 
-// Smooth normals from the height function itself, so chunk edges always agree.
-function setSeamlessNormals(geometry, offsetX, offsetZ) {
-  const pos = geometry.attributes.position;
-  const normal = geometry.attributes.normal;
-  const e = 1;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + offsetX;
-    const z = pos.getZ(i) + offsetZ;
-    const dhdx = (heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e);
-    const dhdz = (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e);
-    const n = new THREE.Vector3(-dhdx, 1, -dhdz).normalize();
-    normal.setXYZ(i, n.x, n.y, n.z);
-  }
-  normal.needsUpdate = true;
-}
-
 export function createChunk(cx, cz) {
-  const { size, segments } = CONFIG.chunk;
+  const { size, segments, flatShading } = CONFIG.chunk;
   const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
   geometry.rotateX(-Math.PI / 2);
 
   const pos = geometry.attributes.position;
+  const normal = geometry.attributes.normal;
   const offsetX = cx * size;
   const offsetZ = cz * size;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
+  const n = new THREE.Vector3();
   const { darken, gravelMix } = CONFIG.roadShoulder;          // STEP G3 NEW
+
+  // STEP P1 NEW: ONE height per grid point, with one extra ring around the chunk.
+  // Smooth normals then read neighbours from this table instead of asking heightAt 4 more times.
+  const step = size / segments;
+  const row = segments + 3;                                   // vertices per side + 2 (the ring)
+  const heights = new Float32Array(row * row);
+  const dips = new Float32Array(row * row);
+  const shoulders = new Float32Array(row * row);
+  for (let iz = 0; iz < row; iz++) {
+    for (let ix = 0; ix < row; ix++) {
+      const x = offsetX - size / 2 + (ix - 1) * step;
+      const z = offsetZ - size / 2 + (iz - 1) * step;
+      const k = iz * row + ix;
+      heights[k] = heightAt(x, z);
+      dips[k] = terrainDip(x, z);               // same (x, z): reuses the road answer
+      shoulders[k] = shoulderAmount(x, z);
+    }
+  }
+
   for (let i = 0; i < pos.count; i++) {
-    const worldX = pos.getX(i) + offsetX;
-    const worldZ = pos.getZ(i) + offsetZ;
-    pos.setY(i, heightAt(worldX, worldZ) - terrainDip(worldX, worldZ));
-    groundColorAt(worldX, worldZ, c);
+    const lx = pos.getX(i), lz = pos.getZ(i);
+    const ix = Math.round((lx + size / 2) / step) + 1;
+    const iz = Math.round((lz + size / 2) / step) + 1;
+    const k = iz * row + ix;
+    pos.setY(i, heights[k] - dips[k]);
+
+    if (!flatShading) {                          // STEP P1 CHANGED: slope from the neighbours
+      const dhdx = (heights[k + 1] - heights[k - 1]) / (2 * step);
+      const dhdz = (heights[k + row] - heights[k - row]) / (2 * step);
+      n.set(-dhdx, 1, -dhdz).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+
+    groundColorAt(offsetX + lx, offsetZ + lz, c);
     // STEP G3 CHANGED: the shoulder is the LOCAL ground colour, darker, with a little gravel in it
-    const amount = shoulderAmount(worldX, worldZ);
+    const amount = shoulders[k];
     if (amount > 0) {
       shoulderTarget.copy(c).multiplyScalar(darken).lerp(gravelColor, gravelMix);
       c.lerp(shoulderTarget, amount);
@@ -114,10 +129,6 @@ export function createChunk(cx, cz) {
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-  if (!CONFIG.chunk.flatShading) {
-    setSeamlessNormals(geometry, offsetX, offsetZ);
-  }
-
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(offsetX, 0, offsetZ);
   for (const inst of createScenery(cx, cz, heightAt)) mesh.add(inst);
@@ -127,6 +138,7 @@ export function createChunk(cx, cz) {
 // Keeps a square of chunks around the car: creates new ones, disposes old ones.
 export function createChunkManager(scene) {
   const chunks = new Map();
+  let queue = [];              // STEP P1 NEW: chunks still waiting to be built
   let lastCx = null;
   let lastCz = null;
 
@@ -137,25 +149,38 @@ export function createChunkManager(scene) {
     mesh.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
   }
 
+  // STEP P1 NEW: build up to `count` waiting chunks, nearest first
+  function buildSome(count) {
+    while (count > 0 && queue.length > 0) {
+      const { cx, cz, key } = queue.shift();
+      const mesh = createChunk(cx, cz);
+      scene.add(mesh);
+      chunks.set(key, mesh);
+      count--;
+    }
+  }
+
   function update(x, z) {
-    const { size, viewRadius } = CONFIG.chunk;
+    const { size, viewRadius, perFrame } = CONFIG.chunk;
     const carCx = Math.round(x / size);
     const carCz = Math.round(z / size);
 
-    if (carCx === lastCx && carCz === lastCz) return;
+    if (carCx === lastCx && carCz === lastCz) {
+      buildSome(perFrame);     // STEP P1 CHANGED: keep working through the queue
+      return;
+    }
+    const first = lastCx === null;   // first call, NEW ROAD or biome change
     lastCx = carCx;
     lastCz = carCz;
 
+    queue = [];
     for (let cz = carCz - viewRadius; cz <= carCz + viewRadius; cz++) {
       for (let cx = carCx - viewRadius; cx <= carCx + viewRadius; cx++) {
         const key = `${cx},${cz}`;
-        if (!chunks.has(key)) {
-          const mesh = createChunk(cx, cz);
-          scene.add(mesh);
-          chunks.set(key, mesh);
-        }
+        if (!chunks.has(key)) queue.push({ cx, cz, key, far: Math.hypot(cx - carCx, cz - carCz) });
       }
     }
+    queue.sort((a, b) => a.far - b.far);
 
     for (const [key, mesh] of chunks) {
       const [cx, cz] = key.split(',').map(Number);
@@ -164,12 +189,16 @@ export function createChunkManager(scene) {
         chunks.delete(key);
       }
     }
+
+    // build everything at once only when the world is empty; otherwise a little per frame
+    buildSome(first ? queue.length : perFrame);
   }
 
   // Dispose EVERY chunk. lastCx = null makes the next update() rebuild the whole ring.
   function reset() {
     for (const mesh of chunks.values()) removeChunk(mesh);
     chunks.clear();
+    queue = [];
     lastCx = null;
     lastCz = null;
   }

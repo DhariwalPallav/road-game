@@ -1,6 +1,6 @@
 import './ui.css';
 import { CONFIG } from './config.js';
-import { quality, applyQuality } from './quality.js';
+import { quality } from './quality.js';   // STEP P3 CHANGED
 import { gameplayStart, gameplayStop } from './sdk.js';
 import { getSpeedUnit, setSpeedUnit } from './hud.js';
 
@@ -127,7 +127,7 @@ export function createUI(renderer, game) {
   const qSel = menu.querySelector('#quality');
   qSel.value = quality.level;
   qSel.addEventListener('change', () => {
-    applyQuality(renderer, qSel.value);
+    game.setQuality(qSel.value);   // STEP P3 CHANGED: main.js also rebuilds the world
     qSel.blur();
   });
 

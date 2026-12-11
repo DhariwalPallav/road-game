@@ -18,7 +18,7 @@ import { autopilot, driveAutopilot } from './autopilot.js';
 import { cruise, updateCruise, cruiseControls } from './cruise.js';
 import { startAudio, updateAudio } from './audio.js';
 import { ui, createUI } from './ui.js';
-import { loadQuality, applyQuality } from './quality.js';
+import { quality, loadQuality, applyQuality } from './quality.js';   // STEP P3 CHANGED
 import { createHud } from './hud.js';
 import { createRoadMap } from './roadMap.js';
 
@@ -80,7 +80,7 @@ CONFIG.biome.current = loadBiome(CONFIG.biome.current, Object.keys(CONFIG.biomes
 // The menu gets newRoad and setBiome. They are function declarations (hoisted),
 // so they can be passed here even though they are defined further down.
 // createUI must still run BEFORE createGarage (it makes the garage slot).
-createUI(renderer, { env, weatherState, setWeather, newRoad, setBiome });   // STEP B2 CHANGED
+createUI(renderer, { env, weatherState, setWeather, newRoad, setBiome, setQuality });   // STEP P3 CHANGED
 const updateHud = createHud();
 
 // Headlights have three modes. L cycles AUTO -> ON -> OFF -> AUTO.
@@ -130,6 +130,15 @@ const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
 let roadS = 0;   // car's distance along the road (also the starting point of the next search)
 
 let warmup = 60; // frames to run normally even while the menu is showing
+
+// STEP P3 NEW: switch quality while the game is running
+function setQuality(level) {
+  applyQuality(renderer, level);               // 1. set the numbers
+  setWeather(weatherState.type);               // 2. restore this weather's normal fog
+  chunkManager.reset();                        // 3. rebuild the world with the new numbers
+  chunkManager.update(vehicle.x, vehicle.z);
+  warmup = 5;                                  // 4. run a few frames so the menu shows the change
+}
 
 // STEP B2 NEW: switch the biome while the game is running
 function setBiome(name) {
@@ -255,11 +264,23 @@ if (DEBUG) {
   orf.add(CONFIG.offRoad, 'topLoss', 0, 0.4);
 }
 
+// STEP P2 NEW: with ?debug, warn when a job takes too long (to find the freezes)
+function timed(label, job) {
+  if (!DEBUG) return job();
+  const start = performance.now();
+  job();
+  const ms = performance.now() - start;
+  if (ms > 100) console.warn(`SLOW ${label}: ${ms.toFixed(0)} ms at s=${roadS.toFixed(0)}`);
+}
+
 // 4. Game loop with delta time
 let last = performance.now();
 
 function frame(now) {
   stats?.begin();
+  if (DEBUG && !ui.paused && now - last > 300) {       // STEP P2 NEW: any long freeze, whatever the cause
+    console.warn(`FREEZE: ${(now - last).toFixed(0)} ms at s=${roadS.toFixed(0)}`);
+  }
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
 
@@ -311,7 +332,7 @@ function frame(now) {
     readout.s = carRoad.s;
     readout.offset = carRoad.offset;
   }
-  ensureRoad(roadS + CONFIG.roadCurve.ahead);
+  timed('road generation', () => ensureRoad(roadS + CONFIG.roadCurve.ahead));   // STEP P2 CHANGED
 
   // Decide whether the beams are on, THEN apply lights and update the HUD
   headsNow = lightMode === 'on' ||
@@ -325,7 +346,7 @@ function frame(now) {
   car.position.x = vehicle.x;
   car.position.z = vehicle.z;
 
-  chunkManager.update(car.position.x, car.position.z);
+  timed('chunk building', () => chunkManager.update(car.position.x, car.position.z));   // STEP P2 CHANGED
 
   // Sample ground along the car's HEADING
   const L = car.userData.length;
@@ -339,7 +360,7 @@ function frame(now) {
   const targetPitch = Math.atan2(hFront - hRear, L);
   car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
 
-  road.update(roadS);
+  timed('road mesh', () => road.update(roadS));   // STEP P2 CHANGED
 
   car.rotation.y = vehicle.yaw;
 
@@ -354,6 +375,11 @@ function frame(now) {
   updateCamera(camera, car, dt, Math.abs(vehicle.speed), vehicle.yaw);
   env.followCamera(camera);   // STEP S1 NEW: the sky stays around the camera
   weather.update(dt);
+  // STEP P3 NEW: on Low, bring the fog closer so the nearer edge of the world stays hidden
+  if (scene.fog.far > quality.fogFar) {
+    scene.fog.far = quality.fogFar;
+    scene.fog.near = Math.min(scene.fog.near, quality.fogFar * 0.25);
+  }
 
   renderer.render(scene, camera);
   stats?.end();

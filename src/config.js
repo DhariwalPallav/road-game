@@ -26,7 +26,7 @@ export const CONFIG = {
 
   patch: { size: 100, segments: 64, heightScale: 30, x: 70, z: -60 },
 
-  chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: false },   // STEP G7 CHANGED: false = smooth ground
+  chunk: { size: 64, segments: 32, heightScale: 22, viewRadius: 3, flatShading: false, perFrame: 1 },   // STEP G7 CHANGED: false = smooth ground
 
   road: { width: 8, segmentLength: 40, segmentCount: 8, segmentsBehind: 2, y: -0.48, amplitude: 40, freqMul: 0.25, curveStep: 2, flatWidth: 8, blendWidth: 24, step: 2, lift: 0.03, sink: 0.05, smoothLength: 100, smoothStep: 5 },
 
@@ -125,9 +125,9 @@ export const CONFIG = {
 
   // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
   biomes: {
-    forest: { ground: 0x5f8f4e, patch: 0x8d9440, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0 },
-    desert: { ground: 0xd9b26f, patch: 0xbd8a52, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25 },
-    snow:   { ground: 0xdde6ee, patch: 0xbccbe2, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08 },
+    forest: { ground: 0x5f8f4e, patch: 0x8d9440, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0,    grass: 0.95, bush: 1,    flowers: true },
+    desert: { ground: 0xd9b26f, patch: 0xbd8a52, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25, grass: 0.12, bush: 0.2,  flowers: false },
+    snow:   { ground: 0xdde6ee, patch: 0xbccbe2, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08, grass: 0.08, bush: 0.15, flowers: false },
   },
 
   // STEP G6 NEW: colour patches on the ground
@@ -135,6 +135,18 @@ export const CONFIG = {
     large: { frequency: 0.012, octaves: 3, lacunarity: 2, gain: 0.5 },   // patches tens of metres wide
     fine:  { frequency: 0.11,  octaves: 1, lacunarity: 2, gain: 0.5 },   // speckle a few metres wide
     fineStrength: 0.14,   // 0 = no speckle
+  },
+
+  // STEP G9 CHANGED: thick grass and bushes beside the road. Amounts per biome are in `biomes`
+  grass: {
+    spacing: 1.4,     // metres between clumps (bigger = less grass, faster)
+    height: 0.5,      // metres
+    tint: 1.05,       // brightness compared with the ground below
+    roadClear: 4.7,   // metres from the road centre (road half-width is 4)
+    farEdge: 24,      // grass ends this far from the road centre (keep below 30)
+    bushFrom: 5.8,    // bushes grow between these two distances
+    bushTo: 10,
+    bushChance: 0.07, // share of spots in that strip that get a bush
   },
 
   scenery: {
@@ -178,6 +190,13 @@ export const CONFIG = {
     fog:   { cover: 0.35, color: 0xeeeaea, opacity: 0.5,  veil: 0.9,  stars: 0.4,  overcast: 0 },
     rain:  { cover: 0.95, color: 0x848d9c, opacity: 0.95, veil: 0.15, stars: 0.05, overcast: 0.65 },
     snow:  { cover: 0.75, color: 0xe3e9f2, opacity: 0.85, veil: 0.35, stars: 0.15, overcast: 0.35 },
+  },
+
+  // STEP P3 NEW: what each quality level does. viewRadius = chunks on each side of the car
+  quality: {
+    low:    { pixelRatio: 0.75, viewRadius: 2, grassSpacing: 2.0, fogFar: 125 },
+    medium: { pixelRatio: 1.5,  viewRadius: 3, grassSpacing: 1.4, fogFar: Infinity },
+    high:   { pixelRatio: 2,    viewRadius: 3, grassSpacing: 1.4, fogFar: Infinity },
   },
 
   weather: {
