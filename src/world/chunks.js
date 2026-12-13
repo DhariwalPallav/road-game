@@ -132,7 +132,12 @@ export function createChunk(cx, cz) {
 
   // STEP G10 NEW: the detail picture for this biome
   const detail = groundTexture(CONFIG.biome.current);
-  material.map = detail.map;
+  const normalMap = detail.normalMap ?? null;                       // STEP G14 NEW
+  if (material.map !== detail.map || material.normalMap !== normalMap) {   // switching pictures needs a new shader
+    material.map = detail.map;
+    material.normalMap = normalMap;
+    material.needsUpdate = true;
+  }
   material.color.setScalar(detail.boost);
 
   const mesh = new THREE.Mesh(geometry, material);

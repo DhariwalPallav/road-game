@@ -125,9 +125,9 @@ export const CONFIG = {
 
   // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
   biomes: {
-    forest: { ground: 0x5f8f4e, patch: 0x8d9440, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0,    grass: 0.95, bush: 1,    flowers: true },
-    desert: { ground: 0xd9b26f, patch: 0xbd8a52, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.25, grass: 0.12, bush: 0.2,  flowers: false },
-    snow:   { ground: 0xdde6ee, patch: 0xbccbe2, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.08, grass: 0.08, bush: 0.15, flowers: false },
+    forest: { ground: 0x5f8f4e, patch: 0x7c9a4a, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0,    grass: 0.95, bush: 1,    flowers: true },
+    desert: { ground: 0xd9b26f, patch: 0xbd8a52, streak: 0.08, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.025, grass: 0,    bush: 0.2,  flowers: false },
+    snow:   { ground: 0xdde6ee, patch: 0xbccbe2, streak: 0, cap: 0xf4f8fc, shadow: 0xcfdcff, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.008, grass: 0,    bush: 0.15, flowers: false },
   },
 
   // STEP G10 NEW: fine detail on the ground. count = strokes per tile, length/width in pixels,
@@ -135,11 +135,17 @@ export const CONFIG = {
   groundTexture: {
     tile: 4,          // keep 64 divided by this a whole number (2, 4, 8)
     styles: {
-      forest: { count: 2600, length: 11, width: 2,   contrast: 0.4 },
-      desert: { count: 2200, length: 2,  width: 2,   contrast: 0.35 },
-      snow:   { count: 900,  length: 3,  width: 3,   contrast: 0.18 },
+      forest: { count: 3200, length: 7, width: 1.5, contrast: 0.3, blotches: 70, blotchSize: 20 },
+      // STEP G12 CHANGED: kind 'ripples' = wind ripples, 'snow' = soft drifts and glints (all very gentle)
+      desert: { kind: 'ripples', ripples: 10, warp: 0.35, contrast: 0.1,  grain: 0.05 },
+      // snow: relief = how lumpy (average tilt, 0.15 is about 8 degrees); stretch = lumps longer along the wind; tile in metres
+      snow:   { kind: 'snow',    contrast: 0.05, grain: 0.05, sparkle: 70, relief: 0.12, stretch: 1, tile: 8 },
     },
   },
+
+  // STEP G12 NEW: wind streaks (desert and snow). angle = wind direction (radians);
+  // along/across = how stretched: smaller number = longer streaks
+  groundStreak: { angle: 0.5, along: 0.02, across: 0.15 },
 
   // STEP G6 NEW: colour patches on the ground
   groundPatch: {
@@ -151,8 +157,8 @@ export const CONFIG = {
   // STEP G9 CHANGED: thick grass and bushes beside the road. Amounts per biome are in `biomes`
   grass: {
     spacing: 1.4,     // metres between clumps (bigger = less grass, faster)
-    height: 0.5,      // metres
-    tint: 1.05,       // brightness compared with the ground below
+    height: 0.32,     // metres
+    tint: 0.95,       // brightness compared with the ground below
     roadClear: 4.7,   // metres from the road centre (road half-width is 4)
     farEdge: 24,      // grass ends this far from the road centre (keep below 30)
     bushFrom: 5.8,    // bushes grow between these two distances
@@ -187,6 +193,7 @@ export const CONFIG = {
     cloudScale: 1.6,      // STEP S4 NEW: bigger number = smaller, busier clouds
     cloudOctaves: 5,      // noise layers; use 3 for weak devices
     cloudWind: 0.012,     // how fast clouds move
+    duskTint: 0.4,        // STEP G15 NEW: how much sunset sky colour tints the snow shadows (0 = none)
     topDay: 0x4f86d0,     // STEP S4 NEW: colour straight up, by time of day
     topDusk: 0x5d6aa8,
     topNight: 0x050818,

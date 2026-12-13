@@ -17,12 +17,16 @@ function paint(geo, hex) {
 // STEP B1 CHANGED: one tree shape per crown colour, built the first time it is needed, then reused
 const trunk = paint(new THREE.CylinderGeometry(0.2, 0.3, 1.2, 5).translate(0, 0.6, 0), 0x5a3d2b);
 const treeCache = new Map();
-function treeGeoFor(crownHex) {
-  if (!treeCache.has(crownHex)) {
-    const crown = paint(new THREE.ConeGeometry(1.4, 3.5, 6).translate(0, 2.95, 0), crownHex);
-    treeCache.set(crownHex, mergeGeometries([trunk, crown]));   // one shape = one draw call
+// STEP G13 CHANGED: capHex (optional) adds a snow cap on top of the crown
+function treeGeoFor(crownHex, capHex) {
+  const key = `${crownHex}-${capHex ?? 'none'}`;
+  if (!treeCache.has(key)) {
+    const parts = [trunk, paint(new THREE.ConeGeometry(1.4, 3.5, 6).translate(0, 2.95, 0), crownHex)];
+    // a cone with the same slope as the crown tip, a little wider, so it sits on top like snow
+    if (capHex != null) parts.push(paint(new THREE.ConeGeometry(0.74, 1.75, 6).translate(0, 4.7 - 1.75 / 2, 0), capHex));
+    treeCache.set(key, mergeGeometries(parts));   // one shape = one draw call
   }
-  return treeCache.get(crownHex);
+  return treeCache.get(key);
 }
 
 const rockGeo = new THREE.DodecahedronGeometry(1, 0).scale(1, 0.6, 1).translate(0, 0.3, 0);
@@ -61,15 +65,15 @@ function plantGeometry(triangles) {
 
 // A grass clump: 7 thin blades spread over a small circle (height 1, scaled later)
 function tuftTriangles(rng) {
-  return Array.from({ length: 7 }, (_, i) => {
-    const a = (i / 7) * Math.PI * 2 + rng();
+  return Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2 + rng();
     const x = Math.cos(a), z = Math.sin(a);
-    const r = 0.15 + rng() * 0.55, w = 0.09, lean = 0.2 + rng() * 0.5;
+    const r = 0.05 + rng() * 0.3, w = 0.05, lean = 0.05 + rng() * 0.2;   // thin, upright blades
     return [
       [x * r - z * w, 0, z * r + x * w],
       [x * r + z * w, 0, z * r - x * w],
-      [x * (r + lean), 0.55 + rng() * 0.45, z * (r + lean)],
-      0.7, 1.35,
+      [x * (r + lean), 0.6 + rng() * 0.4, z * (r + lean)],
+      0.55, 1.2,
     ];
   });
 }
@@ -188,7 +192,7 @@ export function createScenery(cx, cz, heightAt) {
       list.push(dummy.matrix.clone());
     }
   }
-  return [makeInstances(treeGeoFor(biome.crown), treeMat, trees), makeInstances(rockGeo, rockMat, rocks),
+  return [makeInstances(treeGeoFor(biome.crown, biome.cap), treeMat, trees), makeInstances(rockGeo, rockMat, rocks),
           ...makeRoadside(cx, cz, heightAt, biome)]   // STEP G9 CHANGED
     .filter(Boolean);
 }

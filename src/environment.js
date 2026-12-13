@@ -21,6 +21,7 @@ const lightHigh = new THREE.Color(CONFIG.sky.lightHigh);
 
 const overcast = new THREE.Color(CONFIG.sky.overcast);   // STEP S2 NEW
 const grey = new THREE.Color();
+const shadowTint = new THREE.Color();   // STEP G15 NEW: scratch colour for the shadow light
 
 export function createEnvironment(scene, sun, ambient) {
   const sky = createSky(scene);   // STEP S1 NEW
@@ -44,6 +45,16 @@ export function createEnvironment(scene, sun, ambient) {
       scene.background.copy(a.sky).lerp(b.sky, k);
       sun.intensity = a.sun + (b.sun - a.sun) * k;
       ambient.intensity = a.amb + (b.amb - a.amb) * k;
+      // STEP G13 NEW: the soft fill light can be tinted per biome (cool blue shadows in snow)
+      const tint = CONFIG.biomes[CONFIG.biome.current]?.shadow;
+      if (tint == null) {
+        ambient.color.set(0xffffff);
+      } else {
+        // STEP G15 CHANGED: at sunrise and sunset the shadow light takes some of the sky colour,
+        // so the snow turns pink and lavender instead of staying cold blue
+        const dusk = Math.max(0, 1 - sun.intensity / 3) * (1 - this.darkness);
+        ambient.color.set(tint).lerp(scene.background, dusk * CONFIG.sky.duskTint);
+      }
 
       // sun intensity 1 or more = day (0), sun intensity 0 = night (1)
       this.darkness = 1 - Math.min(1, sun.intensity);

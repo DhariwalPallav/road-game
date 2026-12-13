@@ -48,11 +48,31 @@ function makeGlow(size, opacity) {
   return sprite;
 }
 
+// STEP S5 NEW: a plain round disc picture (white; the sprite colour tints it)
+function makeDiscTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(64, 64, 62, 0, Math.PI * 2);
+  g.fill();
+  return new THREE.CanvasTexture(canvas);
+}
+
+// STEP S5 NEW: sun and moon are sprites: they always face the camera, so they stay round at the screen edge
+const skySprite = (map) => new THREE.Sprite(new THREE.SpriteMaterial({
+  map, fog: false, toneMapped: false, transparent: true, depthWrite: false,
+}));
+
 // STEP S1c NEW: paint the moon's face once (dark patches + craters)
 function makeMoonTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const g = canvas.getContext('2d');
+  g.beginPath();                              // STEP S5 NEW: paint only inside a circle, so the sprite is round
+  g.arc(128, 128, 126, 0, Math.PI * 2);
+  g.clip();
   const rng = mulberry32(7);   // fixed seed: the same moon every time
 
   const spot = (x, y, r, inner, outer) => {   // a soft round patch
@@ -100,18 +120,16 @@ function makeMoonTexture() {
 export function createSky(scene) {
   const { radius, sunSize, moonSize, stars: count } = CONFIG.sky;
   const group = new THREE.Group();
-  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(sunSize, 16, 12), flat(0xfff1c1));
-  // STEP S1c CHANGED: a flat painted disc instead of a plain ball
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(moonSize, 32), flat(0xffffff));
-  moon.material.map = makeMoonTexture();
+  const sunDisc = skySprite(makeDiscTexture());      // STEP S5 CHANGED: sprites instead of a ball and a flat disc
+  sunDisc.scale.setScalar(sunSize * 2);
+  const moon = skySprite(makeMoonTexture());
+  moon.scale.setScalar(moonSize * 2);
   const stars = makeStars(count, radius);
   // STEP S1b NEW: each glow is a child of its disc, so it moves and hides with it
   const { glowSize, sunGlow, moonGlow, sunLow, sunHigh } = CONFIG.sky;
   const halo = makeGlow(sunSize * glowSize, sunGlow);
   const moonHalo = makeGlow(moonSize * glowSize, moonGlow);
   moonHalo.material.color.set(0xbfd0ff);
-  sunDisc.add(halo);
-  moon.add(moonHalo);
   const low = new THREE.Color(sunLow);
   const high = new THREE.Color(sunHigh);
   const clouds = createClouds();                      // STEP S2 NEW
@@ -125,7 +143,7 @@ export function createSky(scene) {
   const top = new THREE.Color();
   const greyTop = new THREE.Color();
   const shade = new THREE.Color();
-  group.add(gradient.mesh, sunDisc, moon, stars, clouds.mesh);   // STEP S4 CHANGED
+  group.add(gradient.mesh, sunDisc, moon, halo, moonHalo, stars, clouds.mesh);   // STEP S5 CHANGED: halos follow their disc in update()
   group.traverse((o) => { o.frustumCulled = false; });
   // STEP S3 NEW: draw order (far to near): sun, moon, stars first, clouds on top of them
   for (const o of [sunDisc, halo, moon, moonHalo, stars]) o.renderOrder = -2;
@@ -139,9 +157,10 @@ export function createSky(scene) {
       const y = Math.sin(angle) * 50;
       sunDisc.position.copy(dir.set(x, y, CONFIG.sky.forward).normalize()).multiplyScalar(radius);
       moon.position.copy(dir.set(-x, -y, CONFIG.sky.forward).normalize()).multiplyScalar(radius);
-      moon.lookAt(group.position);       // STEP S1c NEW: the disc faces the camera
-      sunDisc.visible = y > -3;
-      moon.visible = y < 3;              // the moon is opposite the sun
+      halo.position.copy(sunDisc.position);            // STEP S5 NEW
+      moonHalo.position.copy(moon.position);
+      sunDisc.visible = halo.visible = y > -3;
+      moon.visible = moonHalo.visible = y < 3;         // the moon is opposite the sun
       // STEP S2 CHANGED: weather fades the stars, sun and moon
       const w = CONFIG.skyWeather[weather];
       stars.material.opacity = darkness * w.stars;
