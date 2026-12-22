@@ -1,5 +1,6 @@
 const KEY = 'roadgame.garage';
 const BIOME_KEY = 'roadgame.biome';   // STEP B3 NEW
+const TOTAL_KEY = 'roadgame.totalMetres';   // STEP M11 NEW
 
 export function loadGarage(defaults) {
   try {
@@ -32,6 +33,25 @@ export function loadBiome(fallback, allowed) {
 export function saveBiome(name) {
   try {
     localStorage.setItem(BIOME_KEY, name);
+  } catch {
+    // storage blocked or full: ignore
+  }
+}
+
+// STEP M11 NEW: lifetime distance driven, in metres. Bad or missing data counts as 0.
+export function loadTotal() {
+  try {
+    const n = Number(localStorage.getItem(TOTAL_KEY));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// STEP M11 NEW
+export function saveTotal(metres) {
+  try {
+    localStorage.setItem(TOTAL_KEY, String(Math.round(metres)));
   } catch {
     // storage blocked or full: ignore
   }

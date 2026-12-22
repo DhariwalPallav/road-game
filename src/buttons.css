@@ -1,0 +1,52 @@
+/* Phone tap buttons (STEP M6, whole file). Hidden unless a touch screen is playing. */
+#lightbtn, #topbar { display: none; position: fixed; z-index: 1450; }
+body.touch.playing #lightbtn, body.touch.playing #topbar { display: flex; }
+
+.tb {
+  box-sizing: border-box; color: #eaf2ff; border-radius: 18px;
+  background: rgba(10, 18, 32, .34); border: 1.5px solid rgba(234, 242, 255, .42);
+  font: 700 9.5px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.tb svg { width: 26px; height: 26px; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.act:active { background-color: rgba(125, 211, 252, .45); }
+
+/* Lights, top left */
+#lightbtn {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: max(10px, calc(env(safe-area-inset-left, 0px) - 16px));
+  height: 52px; min-width: 112px; padding: 0 14px; gap: 10px; align-items: center;
+}
+#lightbtn span { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; font-size: 12px; }
+#lightbtn i { width: 22px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
+#lightbtn.lit i { background: #7dd3fc; box-shadow: 0 0 6px #7dd3fc; }
+#lightbtn[data-mode="on"] svg, #lightbtn[data-mode="on"].lit i { color: #ffe9a8; }
+#lightbtn[data-mode="on"].lit i { background: #ffe9a8; box-shadow: 0 0 6px #ffe9a8; }
+#lightbtn[data-mode="off"] svg { opacity: .4; }
+
+/* Top right row, left of the fullscreen and pause buttons (which touch.css places) */
+#topbar {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(124px + env(safe-area-inset-right, 0px));
+  gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+  max-width: calc(100vw - 134px - env(safe-area-inset-right, 0px));
+}
+.pill { display: flex; height: 60px; overflow: hidden; }
+.pill .main, .solo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.pill .main { width: 64px; }
+.pill .steps { width: 44px; display: flex; flex-direction: column; border-left: 1px solid rgba(234, 242, 255, .25);
+  opacity: .4; transition: opacity .15s; }
+#topbar.speedable .steps { opacity: 1; }
+.steps .act { flex: 1; display: flex; align-items: center; justify-content: center; }
+.steps svg { width: 20px; height: 20px; stroke: none; }
+.solo { width: 66px; height: 60px; }
+.solo b { font-size: 8.5px; }
+
+/* "On" looks: cruise and autopilot light blue, the handbrake lights red */
+.pill.on .main { background: rgba(56, 189, 248, .55); color: #fff; }
+#hand.on { background: rgba(220, 70, 70, .7); border-color: #fca5a5; color: #fff; }
+
+@media (orientation: portrait) { /* narrow: the row wraps to two lines; the lights button gets slimmer */
+  #lightbtn { min-width: 100px; padding: 0 10px; gap: 8px; }
+}

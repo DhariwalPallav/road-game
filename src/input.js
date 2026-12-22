@@ -1,4 +1,6 @@
 // Keyboard + touch + gamepad -> one input state.
+import { touch } from './touch.js'; // STEP M1 NEW: the old half-screen steering moved out
+
 const keys = new Set(); // codes of keys currently held
 
 window.addEventListener('keydown', (e) => {
@@ -7,27 +9,13 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => { keys.clear(); fingers.clear(); }); // avoid "stuck" input
+window.addEventListener('blur', () => keys.clear()); // STEP M1 CHANGED: avoid "stuck" input
 
 const held = (...codes) => codes.some((c) => keys.has(c));
 
-// Touch state
-const fingers = new Map(); // pointerId -> -1 (left half) or +1 (right half)
-let touchMode = false;     // becomes true the first time a finger touches the page
-
-const sideOf = (e) => (e.clientX < window.innerWidth / 2 ? -1 : 1);
-
-window.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') return;      // mouse and pen never steer
-  touchMode = true;
-  if (e.target.tagName === 'CANVAS') fingers.set(e.pointerId, sideOf(e));
-});
-window.addEventListener('pointermove', (e) => {
-  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, sideOf(e));
-});
-const lift = (e) => fingers.delete(e.pointerId);
-window.addEventListener('pointerup', lift);
-window.addEventListener('pointercancel', lift);
+// STEP M6 NEW: parking brake = a handbrake that stays on until you toggle it off
+let parking = false;
+export function toggleParking() { parking = !parking; }
 
 // NEW: gamepad (polled every frame)
 const DEAD_ZONE = 0.15;
@@ -44,22 +32,25 @@ function readGamepad() {
 export const input = {
   steer: 0,    // -1 (left) .. +1 (right)
   throttle: 0, // -1 (back) .. +1 (forward)
-  handbrake: false, // STEP 2 NEW: Space or gamepad A
+  handbrake: false, // STEP 2 NEW: Space or gamepad A, or the parking brake (STEP M6)
+  get parking() { return parking; }, // STEP M6 NEW: read by the HUD buttons
 
   update() {
     const keySteer = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
     const keyThrottle = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
 
-    const sides = [...fingers.values()];
-    const touchSteer = (sides.includes(1) ? 1 : 0) - (sides.includes(-1) ? 1 : 0);
+    // STEP M1 CHANGED: touch now comes from the on-screen buttons
+    const touchSteer = (touch.held('right') ? 1 : 0) - (touch.held('left') ? 1 : 0);
 
     const pad = readGamepad();                             // NEW
 
     // NEW: all three sources add together, then get clamped to -1..+1
     this.steer = Math.max(-1, Math.min(1, keySteer + touchSteer + pad.steer));
     const baseThrottle = keyThrottle !== 0 ? keyThrottle : pad.throttle;
-    this.throttle = baseThrottle !== 0 ? baseThrottle : (touchMode ? 1 : 0);
+    this.throttle = baseThrottle;                          // STEP M3 CHANGED: no auto gas
+    if (touch.held('gas')) this.throttle = 1;              // same as holding W
+    if (touch.held('brake')) this.throttle = -1;           // same as holding S; brake wins
 
-    this.handbrake = held('Space') || pad.handbrake;       // STEP 2 NEW
+    this.handbrake = held('Space') || pad.handbrake || parking; // STEP 2 NEW, STEP M6 CHANGED
   },
 };

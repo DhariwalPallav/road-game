@@ -1,0 +1,19 @@
+/* First-drive hint (STEP M8, whole file) */
+#hint {
+  position: fixed; left: 50%; z-index: 1450; pointer-events: none;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  padding: 9px 20px; border-radius: 999px; white-space: nowrap;
+  font: 500 16px system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .04em;
+  color: #fff; background: rgba(10, 18, 32, .55); border: 1px solid rgba(255, 255, 255, .3);
+  opacity: 0; transition: opacity .35s;
+}
+#hint.show { opacity: 1; }
+#hint b { color: #a7f3d0; letter-spacing: .1em; }
+#hint kbd { padding: 1px 7px; border-radius: 5px; font-family: inherit; background: rgba(255, 255, 255, .2); }
+
+/* A soft green pulse on the Gas pedal while the hint shows (touch screens only) */
+@keyframes gas-pulse {
+  0%, 100% { box-shadow: 0 6px 0 rgba(0, 0, 0, .35), 0 0 0 0 rgba(134, 239, 172, .0); }
+  50%      { box-shadow: 0 6px 0 rgba(0, 0, 0, .35), 0 0 18px 6px rgba(134, 239, 172, .75); }
+}
+body.hint-on .tbtn[data-btn="gas"]:not(.down) { animation: gas-pulse 1.3s ease-in-out infinite; }

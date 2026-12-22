@@ -1,7 +1,7 @@
 #speedo {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
   z-index: 1400; display: none;            /* shown only while driving */
-  align-items: baseline; gap: 8px;
+  align-items: baseline; gap: 2px 8px; flex-wrap: wrap; justify-content: center;   /* STEP M11: room for a second line */
   padding: 8px 18px; border-radius: 16px; cursor: pointer;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: #fff; user-select: none; -webkit-user-select: none;
@@ -33,3 +33,19 @@ body.playing #speedo { display: flex; }    /* same pattern as the garage rule */
   transition: opacity .2s;
 }
 #speedo-set.on { opacity: .95; }
+
+/* STEP M11 NEW: lifetime distance, a small second line under the speed */
+#speedo-dist {
+  flex-basis: 100%; text-align: center; pointer-events: none;
+  font-size: 10px; letter-spacing: .14em; opacity: .6; font-variant-numeric: tabular-nums;
+}
+
+/* STEP M5 CHANGED: gas bar = dim track + blue fill that grows from the middle with the pedal */
+#speedo-bar {
+  position: absolute; left: 14px; right: 14px; bottom: 2px; height: 3px;
+  border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .18);
+}
+#speedo-bar i {
+  display: block; height: 100%; background: #7dd3fc;
+  transform: scaleX(0); transform-origin: center;
+}

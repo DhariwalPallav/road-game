@@ -3,9 +3,25 @@ import { CONFIG } from './config.js';
 import { quality } from './quality.js';   // STEP P3 CHANGED
 import { gameplayStart, gameplayStop } from './sdk.js';
 import { getSpeedUnit, setSpeedUnit } from './hud.js';
+import { startHint } from './hint.js';    // STEP M8 NEW
 
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
+
+// STEP M8 NEW: the controls a player needs differ by device, so the menu hint does too
+const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
+function menuHint() {
+  return IS_TOUCH
+    ? 'Hold <b>GAS</b> to drive &nbsp; Steer with the arrows<br>Tap the top buttons for cruise and autopilot'
+    : '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive &nbsp; <kbd>Space</kbd> handbrake<br>' +
+      '<kbd>C</kbd> cruise &nbsp; <kbd>Q</kbd> <kbd>E</kbd> set speed &nbsp; <kbd>P</kbd> autopilot<br>' +
+      '<kbd>L</kbd> lights &nbsp; <kbd>Esc</kbd> pause';
+}
+
+// STEP M9 NEW: which weather each biome allows. Snowfall belongs to the snow biome only.
+// (A sandstorm for the desert will be added here later.)
+const WEATHER_LABEL = { clear: 'Clear', fog: 'Fog', rain: 'Rain', snow: 'Snow' };
+const weatherAllowed = (biome, weather) => weather !== 'snow' || biome === 'snow';
 
 // Turns env.time (0..1, 0 = midnight) into "HH:MM"
 function clockText(t) {
@@ -29,10 +45,7 @@ export function createUI(renderer, game) {
         <button id="play-btn">PLAY</button>
         <button class="btn2" data-go="garage">GARAGE</button>
         <button class="btn2" data-go="settings">SETTINGS</button>
-        <p class="hint">
-          <kbd>Esc</kbd> pause &nbsp; <kbd>P</kbd> autopilot &nbsp;
-          <kbd>Space</kbd> handbrake &nbsp; <kbd>L</kbd> lights
-        </p>
+        <p class="hint">${menuHint()}</p>
       </div>
 
       <div class="view" data-v="settings">
@@ -60,12 +73,7 @@ export function createUI(renderer, game) {
           </select>
         </label>
         <label class="row">Weather
-          <select id="weather">
-            <option value="clear">Clear</option>
-            <option value="fog">Fog</option>
-            <option value="rain">Rain</option>
-            <option value="snow">Snow</option>
-          </select>
+          <select id="weather"></select>  <!-- STEP M9 CHANGED: filled by fillWeather() -->
         </label>
         <label class="row">Time
           <input id="time" type="range" min="0" max="1" step="0.001">
@@ -142,6 +150,9 @@ export function createUI(renderer, game) {
   const biomeSel = menu.querySelector('#biome');
   biomeSel.addEventListener('change', () => {
     game.setBiome(biomeSel.value);
+    // STEP M9 NEW: if the current weather does not exist in this biome, go back to clear
+    if (!weatherAllowed(CONFIG.biome.current, game.weatherState.type)) game.setWeather('clear');
+    fillWeather();
     biomeSel.blur();
   });
 
@@ -150,6 +161,16 @@ export function createUI(renderer, game) {
   const timeInp = menu.querySelector('#time');
   const clock = menu.querySelector('#clock');
   const cycleSel = menu.querySelector('#cycle');
+
+  // STEP M9 NEW: the weather list follows the biome
+  function fillWeather() {
+    weatherSel.innerHTML = Object.keys(WEATHER_LABEL)
+      .filter((w) => weatherAllowed(CONFIG.biome.current, w))
+      .map((w) => `<option value="${w}">${WEATHER_LABEL[w]}</option>`)
+      .join('');
+    weatherSel.value = game.weatherState.type;
+  }
+  fillWeather();
 
   weatherSel.addEventListener('change', () => {
     game.setWeather(weatherSel.value);
@@ -184,7 +205,7 @@ export function createUI(renderer, game) {
     unitSel.value = getSpeedUnit();
     qSel.value = quality.level;
     biomeSel.value = CONFIG.biome.current;              // STEP B2 NEW
-    weatherSel.value = game.weatherState.type;
+    fillWeather();                                      // STEP M9 CHANGED
     timeInp.value = game.env.time;
     clock.textContent = clockText(game.env.time);
     cycleSel.value = game.env.cycle ? 'on' : 'off';
@@ -223,4 +244,5 @@ export function createUI(renderer, game) {
   });
 
   setPaused(true); // game starts on the menu
+  startHint();     // STEP M8 NEW: shows "Hold GAS to drive" on the first play
 }

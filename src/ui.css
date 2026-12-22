@@ -3,7 +3,11 @@ canvas { display: block; }
 
 #menu {
   position: fixed; inset: 0; z-index: 2000;
-  display: flex; align-items: center; justify-content: center;
+  /* STEP M2 CHANGED: the menu scrolls when the screen is short.
+     align-items flex-start + auto margin on .panel = centred, but never cut off */
+  display: flex; align-items: flex-start; justify-content: center;
+  overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+  padding: 12px 0; box-sizing: border-box;
   background: radial-gradient(ellipse at center, rgba(10,18,32,.25), rgba(10,18,32,.7));
   backdrop-filter: blur(5px);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -12,6 +16,7 @@ canvas { display: block; }
 }
 #menu .panel {
   width: min(340px, 88vw);
+  margin: auto 0; flex-shrink: 0; box-sizing: border-box; /* STEP M2 NEW */
   display: flex; flex-direction: column; align-items: center; gap: 18px;
   padding: 34px 32px 26px;
   border-radius: 22px;
@@ -124,4 +129,13 @@ canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
 #garage input[type="color"] {
   flex: 1; height: 32px; padding: 0; cursor: pointer; border-radius: 8px;
   background: none; border: 1px solid rgba(255,255,255,.25);
+}
+
+/* STEP M2 NEW: short screens (phone held sideways) get a tighter panel */
+@media (max-height: 500px) {
+  #menu .panel { gap: 10px; padding: 16px 24px; }
+  #menu .view { gap: 10px; }
+  #menu h1 { font-size: 20px; }
+  #menu h2 { font-size: 16px; }
+  #play-btn, #menu .btn2 { padding-top: 8px; padding-bottom: 8px; }
 }

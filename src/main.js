@@ -24,6 +24,10 @@ import { createRoadMap } from './roadMap.js';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
+// STEP M10 NEW: the car never rolls more than this sideways (radians, 0.35 = about 20 degrees).
+// Move to config.js at cleanup.
+const MAX_ROLL = 0.35;
+
 // 1. Scene, camera, renderer
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
@@ -348,17 +352,25 @@ function frame(now) {
 
   timed('chunk building', () => chunkManager.update(car.position.x, car.position.z));   // STEP P2 CHANGED
 
-  // Sample ground along the car's HEADING
+  // Sample the ground along the car's HEADING (front and rear) and ACROSS it (left and right)
   const L = car.userData.length;
+  const W = car.userData.width ?? 1.8;                // STEP M10 NEW: car width (fallback if carFactory sets none)
   const fx = -Math.sin(vehicle.yaw);
   const fz = -Math.cos(vehicle.yaw);
+  const rx = Math.cos(vehicle.yaw);                   // STEP M10 NEW: the car's right-hand direction
+  const rz = -Math.sin(vehicle.yaw);                  //   (the same normal the road uses)
   const hFront = heightAt(car.position.x + fx * L / 2, car.position.z + fz * L / 2);
   const hRear  = heightAt(car.position.x - fx * L / 2, car.position.z - fz * L / 2);
+  const hRight = heightAt(car.position.x + rx * W / 2, car.position.z + rz * W / 2);   // STEP M10 NEW
+  const hLeft  = heightAt(car.position.x - rx * W / 2, car.position.z - rz * W / 2);   // STEP M10 NEW
   const hMid   = heightAt(car.position.x, car.position.z);
-  car.position.y = Math.max(hMid, (hFront + hRear) / 2)
+  car.position.y = Math.max(hMid, (hFront + hRear) / 2, (hLeft + hRight) / 2)          // STEP M10 CHANGED
                  + CONFIG.road.lift * (1 - vehicle.surface);       // STEP G5 CHANGED: on the asphalt the car rides on the raised ribbon
   const targetPitch = Math.atan2(hFront - hRear, L);
   car.rotation.x += (targetPitch - car.rotation.x) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
+  // STEP M10 NEW: roll. Positive roll lifts the car's right side (car.rotation.order is 'YXZ').
+  const targetRoll = THREE.MathUtils.clamp(Math.atan2(hRight - hLeft, W), -MAX_ROLL, MAX_ROLL);
+  car.rotation.z += (targetRoll - car.rotation.z) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
 
   timed('road mesh', () => road.update(roadS));   // STEP P2 CHANGED
 

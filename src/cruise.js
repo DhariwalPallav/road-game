@@ -12,11 +12,16 @@ export const cruise = {
 // Key presses only RECORD a request; updateCruise() acts on it inside the game loop,
 // where the car's speed is known. Keys are ignored while the menu is open.
 const pending = { toggle: false, delta: 0 };
+
+// STEP M6 NEW: the same two requests, callable from on-screen buttons (see buttons.js)
+export function toggleCruise() { pending.toggle = true; }
+export function adjustSpeed(direction) { pending.delta += direction; }   // +1 faster, -1 slower
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !document.body.classList.contains('playing')) return;
-  if (e.code === 'KeyC') pending.toggle = true;
-  if (e.code === 'KeyE') pending.delta += 1;
-  if (e.code === 'KeyQ') pending.delta -= 1;
+  if (e.code === 'KeyC') toggleCruise();       // STEP M6 CHANGED
+  if (e.code === 'KeyE') adjustSpeed(1);       // STEP M6 CHANGED
+  if (e.code === 'KeyQ') adjustSpeed(-1);      // STEP M6 CHANGED
 });
 
 // Call once per frame, before the controls are built.
