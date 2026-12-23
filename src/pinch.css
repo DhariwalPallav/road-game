@@ -1,0 +1,2 @@
+/* STEP C2 NEW: stop the browser using touches on the 3D view for its own zoom or scroll */
+canvas { touch-action: none; }

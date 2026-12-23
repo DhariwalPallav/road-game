@@ -1,0 +1,16 @@
+/* Paint swatches in the garage (STEP M12, whole file) */
+#garage .paint-block { display: flex; flex-direction: column; gap: 10px; }
+#garage .paints { display: flex; flex-wrap: wrap; gap: 8px; }
+#garage .swatch {
+  width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid rgba(255, 255, 255, .35); -webkit-tap-highlight-color: transparent;
+}
+#garage .swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px rgba(125, 211, 252, .85); }
+#garage .swatch.locked { filter: saturate(.25) brightness(.5); cursor: not-allowed; }
+#garage .swatch svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#garage .swatch.locked svg { display: block; }
+#garage .paint-info { font-size: 12px; line-height: 1.5; opacity: .85; }
+#garage .paint-bar { height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .18); }
+#garage .paint-bar i { display: block; height: 100%; width: 0; background: #7dd3fc; transition: width .3s; }

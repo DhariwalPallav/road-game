@@ -1,0 +1,16 @@
+/* Small pop-up messages while driving (STEP M13, whole file) */
+#toast {
+  position: fixed; left: 50%; z-index: 1450; pointer-events: none;
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+  transform: translate(-50%, 12px); opacity: 0;
+  transition: opacity .4s, transform .4s;
+  display: flex; align-items: center; gap: 10px; max-width: 86vw;
+  padding: 9px 18px; border-radius: 18px;
+  font: 500 15px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff;
+  background: rgba(10, 18, 32, .62); border: 1px solid rgba(255, 255, 255, .3);
+  backdrop-filter: blur(6px);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; }
+#toast .text { display: flex; flex-direction: column; line-height: 1.35; }
+#toast small { font-size: 11px; opacity: .7; letter-spacing: .04em; }

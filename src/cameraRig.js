@@ -1,63 +1,134 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { ZOOM, ORBIT, VIEWS } from './cameraConfig.js';
+import { setupPinch } from './pinch.js';
+import { createViewButton } from './viewButton.js';   // STEP C8 NEW
 import { heightAt } from './world/chunks.js';
 
-// Reused every frame so we don't allocate new objects 60 times a second
-const desired = new THREE.Vector3();
-const lookPoint = new THREE.Vector3();
+// STEP C7 CHANGED (whole file): ONE pivot. The camera circles it and always looks at it.
 
-// NEW: the camera's own heading. It chases the car's yaw smoothly.
-let camYaw = 0;
+const pivot = new THREE.Vector3(); // reused every frame
 
-// NEW: shortest signed difference between two angles (handles the 359° -> 1° wrap)
-function angleDiff(a, b) {
-  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+let camYaw = 0;      // swings softly behind the car when it turns
+let baseY = null;    // the car's height with bumps smoothed out
+let trail = 0;       // extra distance at speed
+let hillLift = 0;    // extra height so a hill never hides the camera
+
+// What the player asked for (...Target) and what the camera uses now
+let zoomTarget = 1, zoom = 1;
+let yawTarget = 0, orbitYaw = 0;
+let pitchTarget = 0, orbitPitch = 0;
+
+// STEP C9 CHANGED: four views. V or the VIEW button goes to the next one.
+const VIEW_KEY = 'roadgame.view';
+const ORDER = ['near', 'far', 'bonnet', 'road'];
+let view = 'near';
+try {
+  const saved = localStorage.getItem(VIEW_KEY);
+  if (ORDER.includes(saved)) view = saved;
+} catch { /* storage blocked */ }
+
+const canMove = () => view === 'near' || view === 'far'; // the others are fixed
+
+function applyView() {
+  yawTarget = orbitYaw = pitchTarget = orbitPitch = 0; // each view starts looking forward
+  if (canMove()) zoomTarget = zoom = VIEWS[view].zoom;
+}
+applyView();
+
+function toggleView() {
+  view = ORDER[(ORDER.indexOf(view) + 1) % ORDER.length];
+  applyView();
+  try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage blocked */ }
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyV' && !e.repeat && document.body.classList.contains('playing')) toggleView();
+});
+createViewButton(toggleView);
+
+const eye = new THREE.Vector3();   // STEP C8 NEW: reused every frame
+const aim = new THREE.Vector3();
+
+// STEP C9 CHANGED: bonnet and road view are bolted to the car. No dragging, no zoom.
+function fixedCamera(camera, car) {
+  const spot = VIEWS[view];
+  // Positions in the CAR's own frame (front is -z), then converted to world positions
+  eye.set(0, spot.y, spot.z);
+  aim.set(0, spot.y - spot.drop, spot.z - 10);
+  car.updateMatrixWorld();
+  camera.position.copy(car.localToWorld(eye));
+  camera.lookAt(car.localToWorld(aim));
 }
 
-// NEW: extra parameter "yaw" (default 0, so old calls still work)
+function zoomBy(factor) {
+  if (!canMove()) return;
+  zoomTarget = THREE.MathUtils.clamp(zoomTarget * factor, ZOOM.min, ZOOM.max);
+}
+function orbitBy(dx, dy, type) {
+  if (!canMove()) return;   // STEP C9 NEW
+  const speed = type === 'mouse' ? ORBIT.mouseSpeed : ORBIT.speed;
+  yawTarget -= dx * speed;    // drag right = look right
+  pitchTarget += dy * speed;  // drag up = camera goes down
+}
+function resetOrbit() {
+  yawTarget = Math.round(orbitYaw / (2 * Math.PI)) * 2 * Math.PI; // shortest way back
+  pitchTarget = 0;
+}
+setupPinch(zoomBy, orbitBy, resetOrbit);
+
+function onWheel(e) {
+  if (e.target.tagName !== 'CANVAS') return; // the menu must still scroll
+  e.preventDefault();                        // no browser page zoom
+  let delta = e.deltaY;
+  if (e.deltaMode === 1) delta *= 16;
+  if (e.ctrlKey) delta *= ZOOM.pinchBoost;   // trackpad pinch
+  zoomBy(Math.exp(delta * ZOOM.wheelSpeed));
+}
+window.addEventListener('wheel', onWheel, { passive: false });
+
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // same feel at any frame rate
+const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
 export function updateCamera(camera, target, dt, speed, yaw = 0) {
-  const t = 1 - Math.exp(-CONFIG.camDamping * dt); // frame-rate independent
+  const t = ease(CONFIG.camDamping, dt);
+  camYaw += angleDiff(yaw, camYaw) * ease(CONFIG.camYawDamping, dt);
+  if (baseY === null) baseY = target.position.y;
+  baseY += (target.position.y - baseY) * t;
+  trail += (speed * ZOOM.trail - trail) * t;
+  if (!canMove()) {
+    fixedCamera(camera, target);
+  } else {
+    zoom += (zoomTarget - zoom) * ease(ZOOM.damping, dt);
 
-  // NEW: swing the camera heading toward the car's heading
-  const tYaw = 1 - Math.exp(-CONFIG.camYawDamping * dt);
-  camYaw += angleDiff(yaw, camYaw) * tYaw;
-  const sin = Math.sin(camYaw);
-  const cos = Math.cos(camYaw);
-  const fx = -sin; // forward direction of the camera heading (x part)
-  const fz = -cos; // forward direction (z part)
+    const dist = ZOOM.distance * zoom + trail;
 
-  // CHANGED: offset is rotated by camYaw, so the camera stays BEHIND the car
-  const ox = CONFIG.camOffsetX;
-  const oz = CONFIG.camOffsetZ;
-  desired.set(
-    target.position.x + ox * cos + oz * sin,
-    target.position.y + CONFIG.camOffsetY,
-    target.position.z - ox * sin + oz * cos
-  );
+    // Stop the drag exactly at the limits, so there is no "dead" dragging past them
+    const nearGround = Math.asin(Math.max(-1, (ORBIT.minHeight - ORBIT.pivotHeight) / dist));
+    const lowest = Math.max(ORBIT.lowest, nearGround);
+    pitchTarget = THREE.MathUtils.clamp(pitchTarget, lowest - ORBIT.startAngle, ORBIT.highest - ORBIT.startAngle);
 
-  // Raise the DESIRED position above the ground, so the lerp glides there.
-  // CHANGED: the extra samples are now 3 m ahead/behind along the heading, not along z
-  let ground = heightAt(desired.x, desired.z);
-  ground = Math.max(ground, heightAt(desired.x - fx * 3, desired.z - fz * 3)); // behind the camera
-  ground = Math.max(ground, heightAt(desired.x + fx * 3, desired.z + fz * 3)); // ahead of the camera
-  desired.y = Math.max(desired.y, ground + CONFIG.camClearance);
+    orbitYaw += (yawTarget - orbitYaw) * ease(ORBIT.damping, dt);
+    orbitPitch += (pitchTarget - orbitPitch) * ease(ORBIT.damping, dt);
 
-  camera.position.lerp(desired, t);
+    // A point on a ball around the pivot
+    const heading = camYaw + orbitYaw;
+    const angle = ORBIT.startAngle + orbitPitch;
+    const flat = dist * Math.cos(angle);
+    pivot.set(target.position.x, baseY + ORBIT.pivotHeight, target.position.z);
+    camera.position.set(
+      pivot.x + Math.sin(heading) * flat,
+      pivot.y + dist * Math.sin(angle),
+      pivot.z + Math.cos(heading) * flat
+    );
 
-  // Last-resort safety clamp (should rarely trigger now)
-  const minY = heightAt(camera.position.x, camera.position.z) + CONFIG.camSafeY;
-  if (camera.position.y < minY) camera.position.y = minY;
+    const floor = heightAt(camera.position.x, camera.position.z) + ORBIT.minHeight;
+    hillLift += (Math.max(0, floor - camera.position.y) - hillLift) * t;
+    camera.position.y += hillLift;
+    camera.lookAt(pivot);
+  }
 
-  // CHANGED: look ahead of the car along the heading, not just toward -z
-  lookPoint.set(
-    target.position.x + fx * CONFIG.camLookAhead,
-    target.position.y,
-    target.position.z + fz * CONFIG.camLookAhead
-  );
-  camera.lookAt(lookPoint);
-
-  const speedRatio = Math.min(speed / CONFIG.fovSpeedMax, 1); // 0..1
+  const speedRatio = Math.min(speed / CONFIG.fovSpeedMax, 1);
   const targetFov = CONFIG.fovBase + speedRatio * CONFIG.fovBoost;
-  camera.fov += (targetFov - camera.fov) * t; // same damping factor
+  camera.fov += (targetFov - camera.fov) * t;
   camera.updateProjectionMatrix();
 }

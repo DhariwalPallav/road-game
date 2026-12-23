@@ -3,7 +3,8 @@ import './hud.css';
 import { input } from './input.js'; // STEP M5 NEW: the bar reads the pedal
 import { createButtons } from './buttons.js'; // STEP M6 NEW: phone buttons
 import { startFpsMeter } from './fpsMeter.js'; // STEP M7 NEW: ?fps counter
-import { addDistance, journey } from './journey.js'; // STEP M11 NEW: lifetime distance
+import { addDistance, journey, formatDistance } from './journey.js'; // STEP M11 NEW: lifetime distance
+import { startToasts } from './toast.js'; // STEP M13 NEW: pop-up messages
 
 const UNITS = {
   kmh: { label: 'km/h', factor: 3.6 },     // m/s -> km/h
@@ -50,6 +51,7 @@ export function createHud() {
   let distShown = '';                                  // STEP M11 NEW
   const updateButtons = createButtons(); // STEP M6 NEW
   startFpsMeter();                       // STEP M7 NEW: does nothing unless ?fps is in the URL
+  startToasts();                         // STEP M13 NEW
   let shown = -1;       // last number written to the page
   let lampShown = '';   // last lamp state written to the page
   let setShown = '';    // STEP 8 NEW: last set-speed text written to the page
@@ -90,8 +92,7 @@ export function createHud() {
     }
 
     // STEP M11 NEW: lifetime distance, in km or miles to match the speed unit
-    const perUnit = unit === 'kmh' ? 1000 : 1609.34;
-    const dText = `${(journey.total / perUnit).toFixed(1)} ${unit === 'kmh' ? 'km' : 'mi'}`;
+    const dText = formatDistance(journey.total, unit);   // STEP M12 CHANGED: shared formatter
     if (dText !== distShown) {
       distShown = dText;
       distEl.textContent = 'TOTAL ' + dText;
