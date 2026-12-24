@@ -5,9 +5,11 @@ import { mulberry32 } from './noise.js';
 import { nearestRoad } from './roadCurve.js';
 import { currentBiome, groundColorAt } from './biomes.js';
 import { PINE, pineGeometry } from './pine.js';   // STEP T4 NEW
+import { LEAFY, leafyTrees } from './leafy.js';   // STEP T6 NEW
+import { forestZoneAt } from './forestZones.js';   // STEP T8 NEW
 
 // STEP T5 NEW: extra height stretch for every tree (1 = the shape's normal height)
-const TREE_HEIGHT = { min: 1.1, max: 1.8 };   // was { min: 0.75, max: 1.3 }
+const TREE_HEIGHT = { min: 1.1, max: 1.8 };
 
 // STEP T5 NEW: a number from 0 to 1 that is always the same for the same spot.
 // It does not use rng, so trees, rocks and positions stay where they were.
@@ -190,6 +192,7 @@ export function createScenery(cx, cz, heightAt) {
   const rng = mulberry32(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ CONFIG.noise.seed);
   const trees = [];
   const pinesA = [], pinesB = [];   // STEP T4 NEW
+  const leafyA = [], leafyB = [];   // STEP T6 NEW
   const rocks = [];
   const cells = Math.floor(size / s.spacing);
 
@@ -207,25 +210,41 @@ export function createScenery(cx, cz, heightAt) {
       if (roadHit.dist < s.roadClear) continue;
 
       // the preset decides. chance 0..treeDensity = tree, the next slice = rock
-      const isTree = chance < biome.treeDensity;
+      const zone = forestZoneAt(wx, wz);   // STEP T8 NEW
+      const density = biome.cap == null ? Math.min(1, biome.treeDensity * zone.density) : biome.treeDensity;   // STEP T8 NEW: snow keeps its own
+      const isTree = chance < density;   // STEP T8 CHANGED
       let list = null;
       if (isTree) list = roadHit.dist < PINE.range ? (rTurn < 0.5 ? pinesA : pinesB) : trees;   // STEP T4 CHANGED
-      else if (chance < biome.treeDensity + biome.rockDensity) list = rocks;
+      else if (chance < density + biome.rockDensity) list = rocks;
       if (!list) continue;
+
+      // STEP T6 NEW: some near-road forest pines become leafy trees (snow has a cap, so it is skipped)
+      const isLeafy = biome.cap == null && (list === pinesA || list === pinesB)
+                      && spotRandom(wz, wx) < zone.leafy;   // STEP T8 CHANGED
+      if (isLeafy) list = spotRandom(wx + 17, wz - 31) < 0.5 ? leafyA : leafyB;
 
       const scale = s.scaleMin + rSize * (s.scaleMax - s.scaleMin);
       const y = isTree ? footHeight(heightAt, wx, wz, 0.8 * scale) : heightAt(wx, wz);   // STEP T4 CHANGED
       dummy.position.set(lx, y, lz);
       dummy.rotation.y = rTurn * Math.PI * 2;
       // STEP T5 CHANGED: trees get their own height; rocks keep their shape
-      const stretch = isTree ? THREE.MathUtils.lerp(TREE_HEIGHT.min, TREE_HEIGHT.max, spotRandom(wx, wz)) : 1;
+      const stretch = isTree ? THREE.MathUtils.lerp(
+        isLeafy ? LEAFY.heightMin : TREE_HEIGHT.min,   // STEP T6 CHANGED
+        isLeafy ? LEAFY.heightMax : TREE_HEIGHT.max, spotRandom(wx, wz)) : 1;
       dummy.scale.set(scale, scale * stretch, scale);
       dummy.updateMatrix();
       list.push(dummy.matrix.clone());
     }
   }
   const [pineA, pineB] = pinesFor(biome.cap != null);   // STEP T4 NEW
-  return [makeInstances(treeGeoFor(biome.crown, biome.cap), treeMat, trees),
+  // STEP T6 NEW
+  let leafy = [];
+  if (leafyA.length || leafyB.length) {
+    const { shapes, material } = leafyTrees();
+    leafy = [makeInstances(shapes[0], material, leafyA), makeInstances(shapes[1], material, leafyB)];
+  }
+  return [...leafy,
+          makeInstances(treeGeoFor(biome.crown, biome.cap), treeMat, trees),
           makeInstances(pineA, pineMat, pinesA), makeInstances(pineB, pineMat, pinesB),
           makeInstances(rockGeo, rockMat, rocks),
           ...makeRoadside(cx, cz, heightAt, biome)]
