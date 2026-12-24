@@ -1,8 +1,9 @@
 import { CONFIG } from './config.js';
-import { createEngine } from './engine.js';   // STEP A1 NEW: the engine lives in its own file
+import { createEngine } from './engine.js';
+import { createTyres } from './tyres.js';   // STEP S1 NEW
 
 let ctx = null;
-let master, engine, windFilter, windGain;
+let master, engine, tyres, windFilter, windGain;
 let lastTime = 0;
 
 // Must run from a user gesture (click or key), or browsers keep audio muted.
@@ -10,7 +11,7 @@ export function startAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new AudioContext();
 
-  // STEP A1 NEW: everything goes through one master volume and a gentle limiter,
+  // Everything goes through one master volume and a gentle limiter,
   // so loud moments can never clip and the Volume slider is one number.
   master = ctx.createGain();
   master.gain.value = CONFIG.audio.master;
@@ -19,7 +20,8 @@ export function startAudio() {
   limiter.ratio.value = 4;
   master.connect(limiter).connect(ctx.destination);
 
-  engine = createEngine(ctx, master);   // STEP A1 CHANGED
+  engine = createEngine(ctx, master);
+  tyres = createTyres(ctx, master);   // STEP S1 NEW
 
   // Wind: 2 seconds of random noise, looped -> band-pass filter -> volume
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -33,12 +35,12 @@ export function startAudio() {
   windFilter.frequency.value = 500;
   windGain = ctx.createGain();
   windGain.gain.value = 0;
-  noise.connect(windFilter).connect(windGain).connect(master);   // STEP A1 CHANGED: via the master
+  noise.connect(windFilter).connect(windGain).connect(master);
   noise.start();
   lastTime = ctx.currentTime;
 }
 
-export function updateAudio(speed) {
+export function updateAudio(speed, surface = 0) {   // STEP S1 CHANGED: surface (0 road, 1 grass)
   if (!ctx) return;
   const a = CONFIG.audio;
   const t = ctx.currentTime;
@@ -46,10 +48,11 @@ export function updateAudio(speed) {
   lastTime = t;
   const k = Math.min(1, Math.abs(speed) / a.windMaxSpeed);
 
-  master.gain.setTargetAtTime(a.master, t, 0.05);                 // STEP A1 CHANGED: one place for volume
-  engine.update(speed, dt, t, a.engineVol);                       // STEP A1 CHANGED
+  master.gain.setTargetAtTime(a.master, t, 0.05);
+  engine.update(speed, dt, t, a.engineVol);
+  tyres.update(speed, surface, t);   // STEP S1 NEW
   windFilter.frequency.setTargetAtTime(400 + k * 800, t, 0.2);
-  windGain.gain.setTargetAtTime(a.windVol * k * k, t, 0.2);       // STEP A1 CHANGED: no master here any more
+  windGain.gain.setTargetAtTime(a.windVol * k * k, t, 0.2);
 }
 
 // Mute when the tab is hidden, resume when it comes back

@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { roadPoint } from './world/roadCurve.js';
 import { heightAt } from './world/chunks.js';
+import { paintRoadCover } from './world/roadCover.js';   // STEP T1 NEW
+import { addDrifts, showDrifts, reseedDrifts } from './world/roadDrifts.js';   // STEP T2 NEW
+import { addEdges, followEdges } from './world/roadEdges.js';   // STEP T3 NEW
 
-// STEP G4 NEW: draw the road picture once. Across = road width, along = one dash period.
-function makeRoadTexture() {
+// Draw the road picture for one biome. Across = road width, along = one dash period.
+function makeRoadTexture(biome) {   // STEP T1 CHANGED
   const m = CONFIG.roadMarks;
   const W = 256, H = 256;
   const canvas = document.createElement('canvas');
@@ -29,18 +32,34 @@ function makeRoadTexture() {
   g.fillStyle = m.centreColor;                        // dashed centre line: one dash per period
   g.fillRect(W / 2 - lw / 2, 0, lw, m.dash * pxAlong);
 
+  paintRoadCover(g, W, H, biome, CONFIG.road.width);  // STEP T1 NEW: snow or sand on top
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapT = THREE.RepeatWrapping;                   // repeat along the road
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;                                 // keeps thin lines sharp at a flat angle (clamped by the GPU)
+  tex.anisotropy = 8;                                 // keeps thin lines sharp at a flat angle
   return tex;
 }
 
+// STEP T1 NEW: one picture per biome, painted the first time it is needed
+const textures = new Map();
+function textureFor(biome) {
+  if (!textures.has(biome)) textures.set(biome, makeRoadTexture(biome));
+  return textures.get(biome);
+}
+
 const material = new THREE.MeshStandardMaterial({
-  color: 0xffffff,                                    // STEP G4 CHANGED: the colour now comes from the texture
-  map: makeRoadTexture(),                             // STEP G4 NEW
+  color: 0xffffff,                                    // the colour comes from the texture
+  map: textureFor(CONFIG.biome.current),              // STEP T1 CHANGED
   side: THREE.DoubleSide,   // visible from both sides, so a wrong triangle direction can't hide it
 });
+
+// STEP T1 NEW: runs just before a road piece is drawn, so it also works while the menu is open
+function followBiome() {
+  material.map = textureFor(CONFIG.biome.current);
+  showDrifts(CONFIG.biome.current === 'desert');   // STEP T2 NEW
+  followEdges(CONFIG.biome.current);              // STEP T3 NEW
+}
 
 const p = { x: 0, z: 0, theta: 0 };   // scratch object, reused for every vertex
 
@@ -48,12 +67,12 @@ const p = { x: 0, z: 0, theta: 0 };   // scratch object, reused for every vertex
 function buildSegment(index) {
   const { segmentLength, width, step, lift, sink } = CONFIG.road;
   const { depth } = CONFIG.roadEdge;
-  const period = CONFIG.roadMarks.period;                  // STEP G4 NEW
+  const period = CONFIG.roadMarks.period;
   const drop = lift + sink + depth;                        // wall height, from road top to below the dip
   const steps = Math.round(segmentLength / step);
   const half = width / 2;
   const positions = [];
-  const uvs = [];                                          // STEP G4 NEW
+  const uvs = [];
   const indices = [];
 
   // Part 1: the road surface. Vertices 0 .. 2*steps+1 (left = 2j, right = 2j+1)
@@ -70,7 +89,7 @@ function buildSegment(index) {
     positions.push(lx, heightAt(lx, lz) + lift, lz);
     positions.push(rx, heightAt(rx, rz) + lift, rz);
 
-    const v = s / period;                                  // STEP G4 NEW: distance along the road, in periods
+    const v = s / period;                                  // distance along the road, in periods
     uvs.push(0, v, 1, v);                                  // left edge u = 0, right edge u = 1
   }
 
@@ -89,8 +108,8 @@ function buildSegment(index) {
     positions.push(positions[3 * k], ly - drop, positions[3 * k + 2]);          // left bottom
     positions.push(positions[3 * (k + 1)], ry, positions[3 * (k + 1) + 2]);     // right top
     positions.push(positions[3 * (k + 1)], ry - drop, positions[3 * (k + 1) + 2]); // right bottom
-    const v = (index * segmentLength + j * step) / period;   // STEP G4 NEW: same v as the ribbon
-    uvs.push(0, v, 0, v, 1, v, 1, v);                        // walls use the plain asphalt at the very edge
+    const v = (index * segmentLength + j * step) / period;   // same v as the ribbon
+    uvs.push(0, v, 0, v, 1, v, 1, v);                        // walls use the very edge of the picture
   }
   for (let j = 0; j < steps; j++) {
     for (let side = 0; side < 2; side++) {             // 0 = left wall, 1 = right wall
@@ -102,7 +121,7 @@ function buildSegment(index) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));   // STEP G4 NEW
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -125,6 +144,9 @@ export function createRoad(scene) {
     for (let i = first; i <= last; i++) {
       if (!segments.has(i)) {
         const mesh = new THREE.Mesh(buildSegment(i), material);
+        mesh.onBeforeRender = followBiome;             // STEP T1 NEW
+        addEdges(mesh, i);                             // STEP T3 NEW
+        addDrifts(mesh, i);                            // STEP T2 NEW: sand on this piece, if any
         scene.add(mesh);
         segments.set(i, mesh);
       }
@@ -133,18 +155,21 @@ export function createRoad(scene) {
       if (i < first || i > last) {
         scene.remove(mesh);
         mesh.geometry.dispose();
+        for (const drift of mesh.children) drift.geometry.dispose();   // STEP T2 NEW
         segments.delete(i);
       }
     }
   }
 
-  // STEP R5 NEW: throw away every piece and rebuild around distance s (after a NEW ROAD)
+  // throw away every piece and rebuild around distance s (after a NEW ROAD)
   function reset(s = 0) {
     for (const mesh of segments.values()) {
       scene.remove(mesh);
       mesh.geometry.dispose();       // the material is shared, so it stays
+      for (const drift of mesh.children) drift.geometry.dispose();   // STEP T2 NEW
     }
     segments.clear();
+    reseedDrifts();                  // STEP T2 NEW: a new road gets new patches
     lastIndex = null;                // forget the old position, or update() would skip the rebuild
     update(s);
   }
