@@ -2,8 +2,19 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { mulberry32 } from './noise.js';
-import { nearestRoad } from './roadCurve.js';              // STEP R3 CHANGED
-import { currentBiome, groundColorAt } from './biomes.js';   // STEP G8 CHANGED
+import { nearestRoad } from './roadCurve.js';
+import { currentBiome, groundColorAt } from './biomes.js';
+import { PINE, pineGeometry } from './pine.js';   // STEP T4 NEW
+
+// STEP T5 NEW: extra height stretch for every tree (1 = the shape's normal height)
+const TREE_HEIGHT = { min: 1.1, max: 1.8 };   // was { min: 0.75, max: 1.3 }
+
+// STEP T5 NEW: a number from 0 to 1 that is always the same for the same spot.
+// It does not use rng, so trees, rocks and positions stay where they were.
+function spotRandom(x, z) {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
 
 // Shared by every chunk: built once, never disposed while the game runs.
 function paint(geo, hex) {
@@ -14,10 +25,9 @@ function paint(geo, hex) {
   return geo;
 }
 
-// STEP B1 CHANGED: one tree shape per crown colour, built the first time it is needed, then reused
+// One cone tree per crown colour (used far from the road)
 const trunk = paint(new THREE.CylinderGeometry(0.2, 0.3, 1.2, 5).translate(0, 0.6, 0), 0x5a3d2b);
 const treeCache = new Map();
-// STEP G13 CHANGED: capHex (optional) adds a snow cap on top of the crown
 function treeGeoFor(crownHex, capHex) {
   const key = `${crownHex}-${capHex ?? 'none'}`;
   if (!treeCache.has(key)) {
@@ -29,11 +39,29 @@ function treeGeoFor(crownHex, capHex) {
   return treeCache.get(key);
 }
 
+// STEP T4 NEW: two different pines for each biome look
+const pineCache = new Map();
+function pinesFor(snow) {
+  const key = snow ? 'snow' : 'green';
+  if (!pineCache.has(key)) {
+    pineCache.set(key, [7, 31].map((seed) =>
+      pineGeometry(mulberry32(seed), snow ? 0x2c4a40 : 0x2f5d3a, snow ? 0xdde6ee : null)));
+  }
+  return pineCache.get(key);
+}
+
+// STEP T4 NEW: the lowest ground around the trunk, a little sunk in, so no tree floats
+function footHeight(heightAt, x, z, r) {
+  return Math.min(heightAt(x, z), heightAt(x + r, z), heightAt(x - r, z),
+                  heightAt(x, z + r), heightAt(x, z - r)) - 0.15;
+}
+
 const rockGeo = new THREE.DodecahedronGeometry(1, 0).scale(1, 0.6, 1).translate(0, 0.3, 0);
 const treeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true });
+const pineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, side: THREE.DoubleSide });   // STEP T4 NEW
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7f73, flatShading: true });
 const dummy = new THREE.Object3D();   // scratch object used to build transform matrices
-const roadHit = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };   // STEP R3 NEW
+const roadHit = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
 
 function makeInstances(geo, mat, matrices) {
   if (matrices.length === 0) return null;
@@ -43,10 +71,8 @@ function makeInstances(geo, mat, matrices) {
   return inst;
 }
 
-// STEP G9 CHANGED: roadside plants made of many small blades and leaves.
-
-// Builds one shape from triangles. Each is added twice (front and back) and "faces up",
-// so it is lit like the ground.
+// Roadside plants made of many small blades and leaves.
+// Each triangle is added twice (front and back) and "faces up", so it is lit like the ground.
 function plantGeometry(triangles) {
   const pos = [], col = [], nor = [];
   for (const [a, b, c, low, high] of triangles) {
@@ -63,7 +89,7 @@ function plantGeometry(triangles) {
   return geo;
 }
 
-// A grass clump: 7 thin blades spread over a small circle (height 1, scaled later)
+// A grass clump: thin blades spread over a small circle (height 1, scaled later)
 function tuftTriangles(rng) {
   return Array.from({ length: 10 }, (_, i) => {
     const a = (i / 10) * Math.PI * 2 + rng();
@@ -160,9 +186,10 @@ function makeRoadside(cx, cz, heightAt, biome) {
 export function createScenery(cx, cz, heightAt) {
   const { size } = CONFIG.chunk;
   const s = CONFIG.scenery;
-  const biome = currentBiome();                            // STEP B1 NEW
+  const biome = currentBiome();
   const rng = mulberry32(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ CONFIG.noise.seed);
   const trees = [];
+  const pinesA = [], pinesB = [];   // STEP T4 NEW
   const rocks = [];
   const cells = Math.floor(size / s.spacing);
 
@@ -175,24 +202,32 @@ export function createScenery(cx, cz, heightAt) {
       const wx = cx * size + lx;
       const wz = cz * size + lz;
 
-      // STEP R3 CHANGED: keep the road clear, wherever the nearest piece of road is
+      // keep the road clear, wherever the nearest piece of road is
       nearestRoad(wx, wz, roadHit);
       if (roadHit.dist < s.roadClear) continue;
 
-      // STEP B1 CHANGED: the preset decides. chance 0..treeDensity = tree, the next slice = rock
+      // the preset decides. chance 0..treeDensity = tree, the next slice = rock
+      const isTree = chance < biome.treeDensity;
       let list = null;
-      if (chance < biome.treeDensity) list = trees;
+      if (isTree) list = roadHit.dist < PINE.range ? (rTurn < 0.5 ? pinesA : pinesB) : trees;   // STEP T4 CHANGED
       else if (chance < biome.treeDensity + biome.rockDensity) list = rocks;
       if (!list) continue;
 
-      dummy.position.set(lx, heightAt(wx, wz), lz);
+      const scale = s.scaleMin + rSize * (s.scaleMax - s.scaleMin);
+      const y = isTree ? footHeight(heightAt, wx, wz, 0.8 * scale) : heightAt(wx, wz);   // STEP T4 CHANGED
+      dummy.position.set(lx, y, lz);
       dummy.rotation.y = rTurn * Math.PI * 2;
-      dummy.scale.setScalar(s.scaleMin + rSize * (s.scaleMax - s.scaleMin));
+      // STEP T5 CHANGED: trees get their own height; rocks keep their shape
+      const stretch = isTree ? THREE.MathUtils.lerp(TREE_HEIGHT.min, TREE_HEIGHT.max, spotRandom(wx, wz)) : 1;
+      dummy.scale.set(scale, scale * stretch, scale);
       dummy.updateMatrix();
       list.push(dummy.matrix.clone());
     }
   }
-  return [makeInstances(treeGeoFor(biome.crown, biome.cap), treeMat, trees), makeInstances(rockGeo, rockMat, rocks),
-          ...makeRoadside(cx, cz, heightAt, biome)]   // STEP G9 CHANGED
+  const [pineA, pineB] = pinesFor(biome.cap != null);   // STEP T4 NEW
+  return [makeInstances(treeGeoFor(biome.crown, biome.cap), treeMat, trees),
+          makeInstances(pineA, pineMat, pinesA), makeInstances(pineB, pineMat, pinesB),
+          makeInstances(rockGeo, rockMat, rocks),
+          ...makeRoadside(cx, cz, heightAt, biome)]
     .filter(Boolean);
 }
