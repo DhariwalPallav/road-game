@@ -7,6 +7,7 @@ import { currentBiome, groundColorAt } from './biomes.js';
 import { PINE, pineGeometry } from './pine.js';   // STEP T4 NEW
 import { LEAFY, leafyTrees } from './leafy.js';   // STEP T6 NEW
 import { forestZoneAt } from './forestZones.js';   // STEP T8 NEW
+import { COLLIDE, setSolids } from './colliders.js';   // STEP C1 NEW
 
 // STEP T5 NEW: extra height stretch for every tree (1 = the shape's normal height)
 const TREE_HEIGHT = { min: 1.1, max: 1.8 };
@@ -194,6 +195,7 @@ export function createScenery(cx, cz, heightAt) {
   const pinesA = [], pinesB = [];   // STEP T4 NEW
   const leafyA = [], leafyB = [];   // STEP T6 NEW
   const rocks = [];
+  const solids = [];   // STEP C1 NEW
   const cells = Math.floor(size / s.spacing);
 
   for (let i = 0; i < cells; i++) {
@@ -234,9 +236,11 @@ export function createScenery(cx, cz, heightAt) {
       dummy.scale.set(scale, scale * stretch, scale);
       dummy.updateMatrix();
       list.push(dummy.matrix.clone());
+      solids.push({ x: wx, z: wz, r: (isTree ? COLLIDE.trunk : COLLIDE.rock) * scale });   // STEP C1 NEW
     }
   }
   const [pineA, pineB] = pinesFor(biome.cap != null);   // STEP T4 NEW
+  setSolids(cx, cz, solids);   // STEP C1 NEW
   // STEP T6 NEW
   let leafy = [];
   if (leafyA.length || leafyB.length) {

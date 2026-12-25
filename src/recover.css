@@ -1,0 +1,13 @@
+/* STEP R1 NEW: return-to-road button and countdown. Hidden unless playing. */
+#recoverbtn, #recovercount { display: none; position: fixed; left: 50%; transform: translateX(-50%); z-index: 1450;
+  color: #eaf2ff; font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+body.playing #recoverbtn.show { display: block; }
+body.playing #recovercount { display: block; }
+
+#recoverbtn {
+  top: calc(96px + env(safe-area-inset-top, 0px));
+  padding: 12px 18px; border-radius: 16px; cursor: pointer; white-space: nowrap;
+  background: rgba(10, 18, 32, .55); border: 1.5px solid rgba(234, 242, 255, .5);
+  font-size: 13px; font-weight: 700; letter-spacing: .06em; touch-action: none;
+}
+#recovercount { top: 30%; font-size: 72px; font-weight: 700; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); pointer-events: none; }

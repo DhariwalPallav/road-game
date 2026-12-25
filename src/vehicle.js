@@ -1,4 +1,6 @@
 import { CONFIG } from './config.js';
+import { recoverStep } from './recover.js';   // STEP R1 NEW
+import { collide } from './world/colliders.js';   // STEP C1 NEW
 
 // CHANGED: world-space state. Start position and heading are passed in.
 // STEP G5 NEW: roadDist = distance to the road centre (set by main.js each frame),
@@ -8,6 +10,8 @@ export function createVehicle(x = 0, z = 0, yaw = 0) {
 }
 
 export function updateVehicle(v, input, dt) {
+  if (recoverStep(v, dt)) return;   // STEP R1 NEW: the car waits during the countdown
+
   const c = CONFIG.vehicle;
 
   // STEP G5 NEW: how much of the car is on grass. Road edge is at half the road width.
@@ -55,6 +59,11 @@ export function updateVehicle(v, input, dt) {
 
   // NEW: bicycle model: the car rotates, then moves along its new heading
   v.yaw += (v.speed / c.wheelBase) * Math.tan(v.steerAngle) * turnBoost * dt;  // STEP 2 CHANGED
-  v.x += -Math.sin(v.yaw) * v.speed * dt;
-  v.z += -Math.cos(v.yaw) * v.speed * dt;
+  // STEP C1 CHANGED: move in small steps, so a fast car cannot jump through a trunk
+  const steps = Math.max(1, Math.ceil(Math.abs(v.speed) * dt / 0.4));
+  for (let i = 0; i < steps; i++) {
+    v.x += -Math.sin(v.yaw) * v.speed * dt / steps;
+    v.z += -Math.cos(v.yaw) * v.speed * dt / steps;
+    collide(v);   // bump off trees and rocks
+  }
 }

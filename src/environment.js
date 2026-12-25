@@ -3,19 +3,19 @@ import { CONFIG } from './config.js';
 import { createSky } from './sky.js';   // STEP S1 NEW
 
 // STEP N1 NEW: moonlight. light = how bright the night is, color = its tint
-const NIGHT = { light: 0.9, color: new THREE.Color(0x9fb4ff) };
+const NIGHT = { light: 0.9, color: new THREE.Color(0x9fb4ff), horizon: new THREE.Color(0x18254a) };   // STEP N2 CHANGED
 
 // time: 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
 const day = new THREE.Color(CONFIG.skyColor);
 const KEYS = [
-  { t: 0.00, sky: new THREE.Color(0x0b1026), sun: 0,   amb: NIGHT.light },   // STEP N1 CHANGED
-  { t: 0.23, sky: new THREE.Color(0x0b1026), sun: 0,   amb: NIGHT.light },   // STEP N1 CHANGED
+  { t: 0.00, sky: NIGHT.horizon,             sun: 0,   amb: NIGHT.light },   // STEP N2 CHANGED
+  { t: 0.23, sky: NIGHT.horizon,             sun: 0,   amb: NIGHT.light },   // STEP N2 CHANGED
   { t: 0.27, sky: new THREE.Color(0xf2a65a), sun: 1,   amb: CONFIG.time.duskLight },   // STEP G6 CHANGED
   { t: 0.35, sky: day,                       sun: 3,   amb: 0.5  },
   { t: 0.65, sky: day,                       sun: 3,   amb: 0.5  },
   { t: 0.73, sky: new THREE.Color(0xf2784b), sun: 1,   amb: CONFIG.time.duskLight },   // STEP G6 CHANGED
-  { t: 0.77, sky: new THREE.Color(0x0b1026), sun: 0,   amb: NIGHT.light },   // STEP N1 CHANGED
-  { t: 1.00, sky: new THREE.Color(0x0b1026), sun: 0,   amb: NIGHT.light },   // STEP N1 CHANGED
+  { t: 0.77, sky: NIGHT.horizon,             sun: 0,   amb: NIGHT.light },   // STEP N2 CHANGED
+  { t: 1.00, sky: NIGHT.horizon,             sun: 0,   amb: NIGHT.light },   // STEP N2 CHANGED
 ];
 
 // STEP S1b NEW: sunlight colours (made once, reused every frame)
