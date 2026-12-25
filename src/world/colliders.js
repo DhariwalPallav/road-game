@@ -1,4 +1,6 @@
 // STEP C1 NEW: trees and rocks are solid. Each one is an invisible circle on the ground.
+import { ROLL, startRoll } from './roll.js';   // STEP C2 NEW
+
 export const COLLIDE = {
   trunk: 0.35,      // tree circle radius (metres, times the tree's size)
   rock: 0.85,       // rock circle radius (times the rock's size)
@@ -44,7 +46,10 @@ export function collide(v) {
           // how directly are we driving into it? 0 = sliding past, 1 = head on
           const into = -(fx * nx + fz * nz) * Math.sign(v.speed);
           if (into <= 0) continue;
-          if (into > 0.7 && Math.abs(v.speed) > 4) v.speed *= -COLLIDE.bounce;
+          if (into > 0.7 && Math.abs(v.speed) >= ROLL.from) {   // STEP C2 NEW: hard hit
+            startRoll(Math.abs(v.speed), fx * nz - fz * nx >= 0 ? 1 : -1);
+            v.speed = 0;
+          } else if (into > 0.7 && Math.abs(v.speed) > 4) v.speed *= -COLLIDE.bounce;
           else v.speed *= 1 - COLLIDE.slow * into;
         }
       }

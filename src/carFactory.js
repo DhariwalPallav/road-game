@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { pose } from './world/roll.js';   // STEP C2 NEW
 
 export const CAR_TYPES = {
   hatchback: {
@@ -26,20 +27,32 @@ export function createCar(type = 'hatchback', opts = {}) {
   const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, flatShading: true });
 
   const bodyY = wheelR * 0.7 + rideHeight;
+
+  // STEP C2 NEW: everything you can see goes into "shell", inside "pivot".
+  // The pivot is at half the car's height, so the car turns around its own middle.
+  const middle = (bodyY + p.height + p.cabinHeight) / 2;
+  const pivotGroup = new THREE.Group();
+  pivotGroup.position.y = middle;
+  const shell = new THREE.Group();
+  shell.position.y = -middle;
+  pivotGroup.add(shell);
+  car.add(pivotGroup);
+  car.userData.roll = { group: pivotGroup, middle };
+
   const body = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.length), bodyMat);
   body.position.y = bodyY + p.height / 2;
-  car.add(body);
+  shell.add(body);   // STEP C2 CHANGED (car -> shell, also below)
 
   const cabin = new THREE.Mesh(
     new THREE.BoxGeometry(p.width * 0.9, p.cabinHeight, p.cabinLength), glassMat);
   cabin.position.set(0, bodyY + p.height + p.cabinHeight / 2, p.cabinShift);
-  car.add(cabin);
+  shell.add(cabin);
 
   const s = SPOILERS[spoiler];   // undefined when 'none'
   if (s) {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(p.width * 0.85, s.h, s.d), bodyMat);
     wing.position.set(0, bodyY + p.height + s.h / 2, p.length / 2 - s.d / 2);
-    car.add(wing);
+    shell.add(wing);
   }
 
   // Lamps. Front of the car is -z, rear is +z.
@@ -57,7 +70,7 @@ export function createCar(type = 'hatchback', opts = {}) {
     head.position.set(lampX, lampY, -p.length / 2 - 0.02);   // sticks out 0.05 m: no z-fighting
     const tail = new THREE.Mesh(lampGeo, tailMat);
     tail.position.set(lampX, lampY, p.length / 2 + 0.02);
-    car.add(head, tail);
+    shell.add(head, tail);
   }
   car.userData.headMat = headMat;
   car.userData.tailMat = tailMat;
@@ -83,7 +96,7 @@ export function createCar(type = 'hatchback', opts = {}) {
       // NEW: the pivot sits where the wheel used to sit
       const pivot = new THREE.Group();
       pivot.position.set(sx * p.width / 2, wheelR, sz * (p.length / 2 - 0.7));
-      car.add(pivot);
+      shell.add(pivot);
 
       // CHANGED: the wheel mesh now lives inside the pivot, at its centre
       const wheel = new THREE.Mesh(wheelGeo, wheelMat);
@@ -101,6 +114,11 @@ export function createCar(type = 'hatchback', opts = {}) {
 
 // Set lamp brightness and the beam. Cheap: only a few numbers change per frame.
 export function setCarLights(car, headOn, braking) {
+  // STEP C2 NEW: this runs every frame, so the roll pose is applied here too
+  const { group, middle } = car.userData.roll;
+  group.rotation.z = pose.angle;
+  group.position.y = middle + pose.lift;
+
   const lc = CONFIG.lights;
   car.userData.headMat.emissiveIntensity = headOn ? lc.headOn : 0;
   car.userData.tailMat.emissiveIntensity = braking ? lc.brake : (headOn ? lc.tailOn : lc.tailIdle);

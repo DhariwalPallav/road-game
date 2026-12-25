@@ -7,6 +7,9 @@ import { heightAt } from './world/chunks.js';
 
 // STEP C7 CHANGED (whole file): ONE pivot. The camera circles it and always looks at it.
 
+// STEP C10 NEW: how much bonnet and road view lean with the car (1 = fully, 0 = stay level)
+const TILT = 1;
+
 const pivot = new THREE.Vector3(); // reused every frame
 
 let camYaw = 0;      // swings softly behind the car when it turns
@@ -48,16 +51,33 @@ createViewButton(toggleView);
 
 const eye = new THREE.Vector3();   // STEP C8 NEW: reused every frame
 const aim = new THREE.Vector3();
+// STEP C10 NEW: scratch values for the tilt
+const UP = new THREE.Vector3(0, 1, 0);
+const carUp = new THREE.Vector3();
+const carTurn = new THREE.Quaternion();
+const lean = new THREE.Quaternion();
+const level = new THREE.Quaternion();
 
 // STEP C9 CHANGED: bonnet and road view are bolted to the car. No dragging, no zoom.
 function fixedCamera(camera, car) {
   const spot = VIEWS[view];
-  // Positions in the CAR's own frame (front is -z), then converted to world positions
+  // STEP C10 CHANGED: follow the car's visible body, so hops and rolls are included
+  const shell = car.userData.roll?.group.children[0] ?? car;
+  car.updateMatrixWorld(true);
   eye.set(0, spot.y, spot.z);
   aim.set(0, spot.y - spot.drop, spot.z - 10);
-  car.updateMatrixWorld();
-  camera.position.copy(car.localToWorld(eye));
-  camera.lookAt(car.localToWorld(aim));
+  camera.position.copy(shell.localToWorld(eye));
+  // never let the camera go under the ground (car upside down)
+  camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.25);
+
+  // STEP C10 NEW: the camera's "up" leans with the car
+  carUp.copy(UP).applyQuaternion(shell.getWorldQuaternion(carTurn));
+  if (TILT < 1) {
+    lean.setFromUnitVectors(UP, carUp);
+    carUp.copy(UP).applyQuaternion(level.identity().slerp(lean, TILT));
+  }
+  camera.up.copy(carUp);
+  camera.lookAt(shell.localToWorld(aim));
 }
 
 function zoomBy(factor) {
@@ -98,6 +118,7 @@ export function updateCamera(camera, target, dt, speed, yaw = 0) {
   if (!canMove()) {
     fixedCamera(camera, target);
   } else {
+    camera.up.copy(UP);   // STEP C10 NEW: near and far stay level
     zoom += (zoomTarget - zoom) * ease(ZOOM.damping, dt);
 
     const dist = ZOOM.distance * zoom + trail;

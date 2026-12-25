@@ -1,5 +1,6 @@
 // STEP R2 CHANGED: press R to return to the road at once. No pop-up, no countdown.
 import { nearestRoad } from './world/roadCurve.js';
+import { rollStep, resetRoll } from './world/roll.js';   // STEP C2 NEW
 
 let asked = false;      // was R pressed?
 let lastSpot = null;    // last place where the game knew where the road was
@@ -10,9 +11,8 @@ window.addEventListener('keydown', (e) => {
       && document.body.classList.contains('playing')) asked = true;
 });
 
-// Call once per frame. Returns true while the car must stay still
-// (never for now; the flipped-car timer will use it when crashes exist).
-export function recoverStep(v) {
+// Call once per frame. Returns true while the car is rolling or upside down.
+export function recoverStep(v, dt) {
   if (v.roadDist !== Infinity) lastSpot = { x: v.x, z: v.z };
 
   if (asked && lastSpot) {
@@ -23,8 +23,11 @@ export function recoverStep(v) {
       v.yaw = hit.theta;      // facing forward
       v.speed = 0;
       v.steerAngle = 0;
+      resetRoll();            // STEP C2 NEW: back on its wheels
     }
   }
   asked = false;
-  return false;
+  const busy = rollStep(dt);   // STEP C2 CHANGED
+  if (busy) v.speed = 0;
+  return busy;
 }
