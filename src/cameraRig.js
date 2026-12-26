@@ -45,7 +45,7 @@ function toggleView() {
   try { localStorage.setItem(VIEW_KEY, view); } catch { /* storage blocked */ }
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyV' && !e.repeat && document.body.classList.contains('playing')) toggleView();
+  if (e.code === 'KeyC' && !e.repeat && document.body.classList.contains('playing')) toggleView();
 });
 createViewButton(toggleView);
 

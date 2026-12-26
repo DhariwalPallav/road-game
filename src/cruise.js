@@ -12,6 +12,7 @@ export const cruise = {
 // Key presses only RECORD a request; updateCruise() acts on it inside the game loop,
 // where the car's speed is known. Keys are ignored while the menu is open.
 const pending = { toggle: false, delta: 0 };
+let chosen = false;   // STEP U5 NEW: did the player pick a speed while cruise was off?
 
 // STEP M6 NEW: the same two requests, callable from on-screen buttons (see buttons.js)
 export function toggleCruise() { pending.toggle = true; }
@@ -19,9 +20,9 @@ export function adjustSpeed(direction) { pending.delta += direction; }   // +1 f
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !document.body.classList.contains('playing')) return;
-  if (e.code === 'KeyC') toggleCruise();       // STEP M6 CHANGED
-  if (e.code === 'KeyE') adjustSpeed(1);       // STEP M6 CHANGED
-  if (e.code === 'KeyQ') adjustSpeed(-1);      // STEP M6 CHANGED
+  if (e.code === 'KeyM') toggleCruise();                                   // STEP U5 CHANGED
+  if (e.code === 'Period' || e.code === 'BracketRight') adjustSpeed(1);     // STEP U5 CHANGED
+  if (e.code === 'Comma' || e.code === 'BracketLeft') adjustSpeed(-1);      // STEP U5 CHANGED
 });
 
 // Call once per frame, before the controls are built.
@@ -29,10 +30,13 @@ export function updateCruise(speed, input) {
   const c = CONFIG.cruise;
   if (pending.toggle) {
     cruise.on = !cruise.on;
-    if (cruise.on) cruise.target = clamp(speed, c.min, c.max);   // "set speed here"
+    // STEP U5 CHANGED: use the speed you picked; otherwise "set speed here"
+    if (cruise.on && !chosen) cruise.target = clamp(speed, c.min, c.max);
+    chosen = false;
   }
-  if (pending.delta !== 0 && (cruise.on || autopilot.on)) {
+  if (pending.delta !== 0) {   // STEP U5 CHANGED: works even while cruise is off
     cruise.target = clamp(cruise.target + pending.delta * c.step, c.min, c.max);
+    if (!cruise.on && !autopilot.on) chosen = true;
   }
   pending.toggle = false;
   pending.delta = 0;

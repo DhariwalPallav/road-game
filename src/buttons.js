@@ -1,7 +1,8 @@
 // STEP U1 (whole file): the phone buttons from your design.
 import './buttons.css';
 import './icons.css';   // STEP U3 NEW
-import { cruise, toggleCruise } from './cruise.js';
+import { autopilot } from './autopilot.js';   // STEP U5
+import { cruise, toggleCruise, adjustSpeed } from './cruise.js';
 import { input, toggleParking } from './input.js';
 import { getSpeedUnit } from './hud.js';
 import { CONFIG } from './config.js';              // STEP U2 NEW
@@ -11,9 +12,38 @@ import { journey, formatDistance } from './journey.js';   // STEP U2 NEW
 const ic = (name) => `<span class="ic"><i class="i-${name}"></i></span>`;
 const key = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
 
+// STEP U5 NEW: low and high beam
+const BEAMS = {
+  low:  { intensity: 500,  distance: 70,  angle: 0.55, aim: 25 },
+  high: { intensity: 1600, distance: 130, angle: 0.45, aim: 45 },
+};
+let high = false;
+function toggleBeam() {
+  high = !high;
+  Object.assign(CONFIG.lights.beam, high ? BEAMS.high : BEAMS.low);
+}
+const half = (name, rays) => `<span class="half" data-beam="${name}"><svg viewBox="0 0 24 24">` +
+  `<path d="M13 5c6 0 8 3 8 7s-2 7-8 7z${rays}"/></svg><small>${name.toUpperCase()}</small></span>`;
+
+// STEP U5 NEW: H = low/high beam, Shift+F = fullscreen
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || !document.body.classList.contains('playing')) return;
+  if (e.code === 'KeyH') toggleBeam();
+  if (e.code === 'KeyF' && e.shiftKey) toggleFull();
+});
+
 // id, action, picture
 const LIST = [
-  ['lights', () => key('KeyL'), ic('lights') + '<b class="line"></b>'],
+  // STEP U5: one button, two halves. Tap the other half to change beam, the same half to change AUTO/ON/OFF
+  ['lights', (e) => {
+    const half = e.target.closest('[data-beam]')?.dataset.beam;
+    if (!half) return;
+    if ((half === 'high') !== high) toggleBeam(); else key('KeyL');
+  }, half('low', 'M10 7l-7 3M10 12l-7 3M10 17l-7 3') + half('high', 'M3 7h7M3 12h7M3 17h7')],
   ['return', () => key('KeyR'), ic('ret')],
   ['full', null, ic('full')],
   ['cruise', toggleCruise, ic('cruise')],
@@ -43,19 +73,14 @@ for (const [id, action, html] of LIST) {
   if (action) press(els[id], action);
 }
 // fullscreen needs a real "click": browsers refuse it on finger-down
-els.full.addEventListener('click', () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.().catch(() => {});
-});
+els.full.addEventListener('click', toggleFull);
 const dist = document.createElement('span');   // STEP U2 NEW: distance under the speed
 
 // the SET SPEED box: left third = minus, right third = plus
 els.speed = make('speed', '<b data-d="-1">−</b><span><small>SET SPEED</small><i></i></span><b data-d="1">+</b>');
 press(els.speed, (e) => {
   const d = Number(e.target.closest('[data-d]')?.dataset.d);
-  // STEP U2 CHANGED: works even while cruise is off
-  const { min, max, step } = CONFIG.cruise;
-  if (d) cruise.target = Math.min(max, Math.max(min, cruise.target + d * step));
+  if (d) adjustSpeed(d);   // STEP U5 CHANGED: same path as the keys
 });
 
 // Returned function: called every frame. It only touches the page when something changed.
@@ -89,12 +114,14 @@ export function createButtons() {
     const km = formatDistance(journey.total, unit);
     if (dist.textContent !== km) dist.textContent = km;
     const value = Math.round(cruise.target * (unit === 'mph' ? 2.23694 : 3.6));
-    const state = [lightMode, lampsOn, cruise.on, input.parking, value, unit].join();
+    const state = [lightMode, lampsOn, cruise.on, autopilot.on, input.parking, high, value, unit].join();
     if (state === shown) return;
     shown = state;
     els.lights.classList.toggle('lit', lampsOn && lightMode !== 'off');   // symbol glows
     els.lights.classList.toggle('auto', lightMode === 'auto');            // line glows
     els.cruise.classList.toggle('lit', cruise.on);
+    for (const h of els.lights.querySelectorAll('.half')) h.classList.toggle('sel', (h.dataset.beam === 'high') === high);
+    els.speed.querySelector('small').textContent = autopilot.on ? 'AUTOPILOT' : (cruise.on ? 'CRUISE' : 'SET SPEED');
     els.hand.classList.toggle('lit', input.parking);
     number.textContent = `${value} ${unit === 'mph' ? 'mph' : 'km/h'}`;
   };

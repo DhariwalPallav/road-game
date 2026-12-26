@@ -1,5 +1,5 @@
 // STEP U2 NEW: mini map of the real road at the top of the phone screen. The car always points up.
-import { roadPoint, nearestRoadNear } from './world/roadCurve.js';
+import { roadPoint, nearestRoadNear, nearestRoad } from './world/roadCurve.js';
 
 const box = document.createElement('div');
 box.id = 'minimap';
@@ -15,8 +15,9 @@ export function updateMiniMap(v) {
   if (now - last < 100) return;   // 10 times a second is enough
   last = now;
   nearestRoadNear(v.x, v.z, s, 80, hit);
-  if (hit.dist === Infinity) { s = 0; return; }
-  s = hit.s;
+  // STEP U8 CHANGED: after NEW ROAD the old position is wrong, so search the whole road
+  if (!(hit.dist < 40)) nearestRoad(v.x, v.z, hit);
+  if (hit.dist < 40) s = hit.s;   // far off-road: keep the last position and still draw
   const cos = Math.cos(v.yaw), sin = Math.sin(v.yaw);
   let d = '';
   for (let a = Math.max(0, s - 60); a <= s + 220; a += 8) {

@@ -11,7 +11,7 @@
   background: rgba(40, 60, 110, .42);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-body.touch.playing .hb, body.touch.playing #viewbtn { display: flex; }
+body.playing .hb, body.playing #viewbtn { display: flex; }
 .hb:not(#hb-speed)::after, #viewbtn::after { content: ''; position: absolute; inset: -8px; }   /* bigger tap area */
 .hb:active, #viewbtn:active { background: rgba(125, 211, 252, .4); }
 .hb svg, #viewbtn svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor;
@@ -62,7 +62,7 @@ body.touch .tbtn[data-btn="brake"] {
 body.touch .tbtn.down[data-btn] { background-color: rgba(56, 189, 248, .55); }
 
 /* The gear replaces pause; fullscreen now shows only on the pause screen */
-body.touch.playing #pause-btn, body.touch.playing #fs-btn { display: none; }
+body.playing #pause-btn, body.playing #fs-btn { display: none; }
 
 /* STEP U2: closer match to the reference picture */
 .hb, #viewbtn { background: linear-gradient(rgba(165,195,245,.27), rgba(90,120,190,.2)); border-color: rgba(190,215,255,.34); }
@@ -87,21 +87,21 @@ body.touch .tbtn[data-btn="brake"] { bottom: calc(44 * var(--u) + var(--sb)); he
 body.touch .tbtn.down[data-btn] { background-color: rgba(56,189,248,.55); }
 
 /* Speedometer */
-body.touch.playing #speedo { top: auto; bottom: calc(6 * var(--u) + var(--sb)); display: block; min-width: 0; padding: 0;
+html body.playing #speedo { top: auto; bottom: calc(6 * var(--u) + var(--sb)); display: block; min-width: 0; padding: 0;
   width: calc(525 * var(--u)); height: calc(150 * var(--u)); border: 0; border-radius: 0; backdrop-filter: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='410 578 525 150' fill='none'%3E%3Cpath d='M512 670C540 600 610 578 672 578S805 600 833 670' stroke='%235b8fe0' stroke-width='3'/%3E%3Cpath d='M548 645C580 605 625 592 672 592S765 605 797 645' stroke='%238ea0cc' stroke-width='8' stroke-dasharray='2 10'/%3E%3Cpath d='M514 668q8-24 27-36M831 668q-8-24-27-36' stroke='%237dd3fc' stroke-width='7'/%3E%3Cpath d='M415 666h95M835 666h95M555 682h235' stroke='%234aa3ff' stroke-width='1.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
-body.touch #speedo-num { position: absolute; right: calc(235 * var(--u)); top: calc(34 * var(--u)); line-height: 1;
+html body #speedo-num { position: absolute; right: calc(235 * var(--u)); top: calc(34 * var(--u)); line-height: 1;
   font-size: calc(54 * var(--u)); font-weight: 600; min-width: 0; }
-body.touch #speedo-unit { position: absolute; left: calc(303 * var(--u)); top: calc(62 * var(--u)); font-size: calc(18 * var(--u)); opacity: 1; letter-spacing: 0; }
+html body #speedo-unit { position: absolute; left: calc(303 * var(--u)); top: calc(62 * var(--u)); font-size: calc(18 * var(--u)); opacity: 1; letter-spacing: 0; }
 #hb-dist { display: none; }
-body.touch #hb-dist { display: block; position: absolute; left: 0; right: 0; top: calc(108 * var(--u));
+body #hb-dist { display: block; position: absolute; left: 0; right: 0; top: calc(108 * var(--u));
   text-align: center; font-size: calc(17 * var(--u)); }
-body.touch #speedo-dist, body.touch #speedo-bar, body.touch #speedo-set { display: none; }
+html body #speedo-dist, html body #speedo-bar, html body #speedo-set { display: none; }
 
 /* Mini map */
 #minimap { display: none; position: fixed; left: 50%; top: var(--st); transform: translateX(-50%); z-index: 1400;
   width: calc(230 * var(--u)); pointer-events: none; }
-body.touch.playing #minimap { display: block; }
+body.playing #minimap { display: block; }
 #minimap svg { width: 100%; display: block; }
 #mm-road { fill: none; stroke: rgba(190,210,255,.75); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #minimap circle { fill: #0d1838; stroke: #fff; stroke-width: 1.5; }
@@ -132,17 +132,75 @@ body.touch .tbtn[data-btn="brake"]::before { content: ''; position: absolute; le
   background: radial-gradient(circle, #c8d6fa 32%, transparent 40%) 0 0 / calc(11 * var(--u)) calc(11 * var(--u)); }
 
 /* STEP U4: gauge lines on the same circle as the rim */
-body.touch.playing #speedo { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%27410%20578%20525%20150%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M509.7%20678A188%20188%200%200%201%20835.3%20678%27%20stroke%3D%27%235b8fe0%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M542.3%20662.7A170%20170%200%200%201%20802.7%20662.7%27%20stroke%3D%27%23a9bbe6%27%20stroke-width%3D%279%27%20stroke-dasharray%3D%272%2010%27/%3E%3Cpath%20d%3D%27M415%20678h94.7M835.3%20678h99.7M555%20683h235%27%20stroke%3D%27%234aa3ff%27%20stroke-width%3D%271.5%27/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+html body.playing #speedo { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%27410%20578%20525%20150%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M509.7%20678A188%20188%200%200%201%20835.3%20678%27%20stroke%3D%27%235b8fe0%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M542.3%20662.7A170%20170%200%200%201%20802.7%20662.7%27%20stroke%3D%27%23a9bbe6%27%20stroke-width%3D%279%27%20stroke-dasharray%3D%272%2010%27/%3E%3Cpath%20d%3D%27M415%20678h94.7M835.3%20678h99.7M555%20683h235%27%20stroke%3D%27%234aa3ff%27%20stroke-width%3D%271.5%27/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 #hb-gauge { display: none; }
-body.touch #hb-gauge { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+body #hb-gauge { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
   fill: none; stroke: #6fd6ff; stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 4px #38bdf8); }
 #hb-gauge path { transition: stroke-dasharray .15s linear; }
 
 /* STEP U4: darker backing in bright scenes (--shade is set by environment.js) */
 .hb, #viewbtn { background-color: rgba(8, 16, 40, var(--shade, .2)); }
 body.touch .tbtn[data-btn="left"], body.touch .tbtn[data-btn="right"] { box-shadow: inset 0 0 0 99px rgba(8, 16, 40, var(--shade, .2)); }
-body.touch #speedo::before { content: ''; position: absolute; inset: 0 8% -4%; z-index: -1;
+html body #speedo::before { content: ''; position: absolute; inset: 0 8% -4%; z-index: -1;
   background: radial-gradient(closest-side, rgba(8, 16, 40, var(--shade, .2)), transparent); }
 #minimap svg { filter: drop-shadow(0 0 2px rgba(8, 16, 40, .9)) drop-shadow(0 0 5px rgba(8, 16, 40, var(--shade, .2))); }
 #hb-pilot .ic { filter: drop-shadow(0 0 2px #ff2a2a); }
 body.touch .tbtn[data-btn="brake"]::before { bottom: calc(14 * var(--u)); height: calc(33 * var(--u)); }
+
+/* STEP U5: low / high beam button */
+#hb-lights { width: calc(140 * var(--u)); }
+#hb-return { left: calc(195 * var(--u) + var(--sl)); }
+#viewbtn { left: calc(282 * var(--u) + var(--sl)); }
+#hb-full { left: calc(369 * var(--u) + var(--sl)); }
+#hb-return::before, #viewbtn::before, #hb-full::before { display: none; }
+#hb-lights .half { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: inherit; opacity: .55; border-bottom: calc(4 * var(--u)) solid transparent; box-sizing: border-box; }
+#hb-lights .half svg { width: calc(30 * var(--u)); height: calc(28 * var(--u)); stroke-width: 2; }
+#hb-lights .half small { font: 700 calc(10 * var(--u)) system-ui, sans-serif; }
+#hb-lights .half.sel { opacity: 1; background: rgba(120, 180, 255, .2); }
+#hb-lights.auto .half.sel { border-bottom-color: #6fd6ff; }
+#hb-lights.lit .half.sel { color: #6fd6ff; filter: drop-shadow(0 0 4px #38bdf8); }
+html body #speedo-lamp { display: none; }
+
+/* STEP U5: laptop (no touch) */
+body:not(.touch) { --u: min(calc(100vw / 1344), calc(100vh / 756)); }
+body:not(.touch) #hb-hand { bottom: calc(29 * var(--u)); }
+body:not(.touch) #hb-speed b { visibility: hidden; }
+body:not(.touch) .hb::after, body:not(.touch) #viewbtn::after { inset: auto 2px 2px auto; padding: 0 3px; border-radius: 3px;
+  border: 1px solid rgba(234, 242, 255, .4); font: 600 calc(9 * var(--u)) system-ui, sans-serif; opacity: .8; pointer-events: none; }
+body:not(.touch) #hb-lights::after { content: 'L  H'; }
+body:not(.touch) #hb-return::after { content: 'R'; }
+body:not(.touch) #viewbtn::after { content: 'C'; }
+body:not(.touch) #hb-full::after { content: 'Shift F'; }
+body:not(.touch) #hb-cruise::after { content: 'M'; }
+body:not(.touch) #hb-speed::after { content: ',  .   [  ]'; position: absolute; }
+body:not(.touch) #hb-pilot::after { content: 'P'; }
+body:not(.touch) #hb-gear::after { content: 'Esc'; }
+body:not(.touch) #hb-hand::after { content: 'Space'; }
+
+/* STEP U6: laptop, measured from your reference (1344 x 756). Fixes the boxes around buttons. */
+body:not(.touch) .hb, body:not(.touch) #viewbtn { top: calc(29 * var(--u)); height: calc(63 * var(--u)); }
+body:not(.touch) #hb-lights { left: calc(28 * var(--u)); width: calc(142 * var(--u)); }
+body:not(.touch) #hb-return { left: calc(185 * var(--u)); width: calc(64 * var(--u)); }
+body:not(.touch) #viewbtn   { left: calc(264 * var(--u)); width: calc(64 * var(--u)); }
+body:not(.touch) #hb-full   { left: calc(342 * var(--u)); width: calc(64 * var(--u)); }
+body:not(.touch) #hb-cruise { right: calc(408 * var(--u)); width: calc(63 * var(--u)); }
+body:not(.touch) #hb-speed  { right: calc(185 * var(--u)); width: calc(208 * var(--u)); }
+body:not(.touch) #hb-pilot  { right: calc(107 * var(--u)); width: calc(63 * var(--u)); }
+body:not(.touch) #hb-gear   { right: calc(29 * var(--u)); width: calc(63 * var(--u)); }
+body:not(.touch) #hb-hand   { top: auto; right: calc(29 * var(--u)); width: calc(63 * var(--u)); }
+body:not(.touch) .ic { zoom: 1.15; }
+/* key labels: small tag in the bottom-right corner, no outline around the button */
+body:not(.touch) .hb:not(#hb-speed)::after, body:not(.touch) #viewbtn::after {
+  inset: auto calc(3 * var(--u)) calc(3 * var(--u)) auto; }
+body:not(.touch) #hb-lights:not(#hb-speed)::after, body:not(.touch) #hb-speed::after { display: none; }
+body:not(.touch) #minimap { top: calc(18 * var(--u)); }
+
+/* STEP U6: beam button like the reference */
+#hb-lights .half.sel { border: 1.5px solid #6fd6ff; border-bottom-width: calc(4 * var(--u));
+  box-shadow: 0 0 8px rgba(56, 189, 248, .55); }
+#hb-lights:not(.auto) .half.sel { border-bottom-width: 1.5px; }
+#hb-lights .half + .half:not(.sel), #hb-lights .half:not(.sel):first-of-type { border-bottom: 0; }
+
+/* STEP U7: no key labels on laptop buttons (the keys still work) */
+body:not(.touch) .hb:not(#hb-speed)::after, body:not(.touch) #viewbtn::after, body:not(.touch) #hb-speed::after { display: none; }
