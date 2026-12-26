@@ -1,52 +1,148 @@
-/* Phone tap buttons (STEP M6, whole file). Hidden unless a touch screen is playing. */
-#lightbtn, #topbar { display: none; position: fixed; z-index: 1450; }
-body.touch.playing #lightbtn, body.touch.playing #topbar { display: flex; }
+/* STEP U1 (whole file): phone design. --u is one pixel of your 1344 x 756 picture. */
+:root { --u: min(calc(100vw / 1344), calc(100vh / 620));
+  --sl: max(0px, env(safe-area-inset-left, 0px) - 24px); --sr: max(0px, env(safe-area-inset-right, 0px) - 16px);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 
-.tb {
-  box-sizing: border-box; color: #eaf2ff; border-radius: 18px;
-  background: rgba(10, 18, 32, .34); border: 1.5px solid rgba(234, 242, 255, .42);
-  font: 700 9.5px system-ui, sans-serif; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+.hb, #viewbtn {
+  display: none; position: fixed; z-index: 1450; box-sizing: border-box;
+  top: calc(29 * var(--u) + var(--st)); height: calc(50 * var(--u));
+  align-items: center; justify-content: center; color: #eaf2ff;
+  border: 1.5px solid rgba(150, 185, 255, .4); border-radius: calc(14 * var(--u));
+  background: rgba(40, 60, 110, .42);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.tb svg { width: 26px; height: 26px; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
-  stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
-.act:active { background-color: rgba(125, 211, 252, .45); }
+body.touch.playing .hb, body.touch.playing #viewbtn { display: flex; }
+.hb:not(#hb-speed)::after, #viewbtn::after { content: ''; position: absolute; inset: -8px; }   /* bigger tap area */
+.hb:active, #viewbtn:active { background: rgba(125, 211, 252, .4); }
+.hb svg, #viewbtn svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor;
+  stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Lights, top left */
-#lightbtn {
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  left: max(10px, calc(env(safe-area-inset-left, 0px) - 16px));
-  height: 52px; min-width: 112px; padding: 0 14px; gap: 10px; align-items: center;
+#hb-lights { left: calc(40 * var(--u) + var(--sl)); width: calc(78 * var(--u)); }
+#hb-return { left: calc(155 * var(--u) + var(--sl)); width: calc(72 * var(--u)); }
+#viewbtn   { left: calc(265 * var(--u) + var(--sl)); width: calc(72 * var(--u)); }
+#hb-cruise { right: calc(422 * var(--u) + var(--sr)); width: calc(66 * var(--u)); }
+#hb-speed  { right: calc(187 * var(--u) + var(--sr)); width: calc(215 * var(--u)); justify-content: space-between; }
+#hb-pilot  { right: calc(100 * var(--u) + var(--sr)); width: calc(66 * var(--u)); }
+#hb-gear   { right: calc(28 * var(--u) + var(--sr)); width: calc(52 * var(--u)); }
+#hb-hand   { right: calc(28 * var(--u) + var(--sr)); width: calc(77 * var(--u)); height: calc(66 * var(--u));
+  top: auto; bottom: calc(315 * var(--u) + var(--sb)); }
+
+#hb-speed b { width: 30%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font: 300 calc(40 * var(--u)) system-ui, sans-serif; }
+#hb-speed span { display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  font-family: system-ui, sans-serif; white-space: nowrap; }
+#hb-speed small { font-size: calc(12 * var(--u)); letter-spacing: .06em; }
+#hb-speed i { font-style: normal; font-size: calc(22 * var(--u)); }
+
+/* Glows */
+#hb-lights .line { display: none; }
+#hb-lights.auto .line { display: inline; stroke: #6fd6ff; filter: drop-shadow(0 0 4px #38bdf8); }
+#hb-lights.lit .sym, #hb-cruise.lit svg, #hb-pilot.lit svg {
+  stroke: #6fd6ff; filter: drop-shadow(0 0 4px #38bdf8) drop-shadow(0 0 8px #38bdf8); }
+#hb-hand.lit svg { stroke: #ff5a5a; filter: drop-shadow(0 0 4px #ff2a2a) drop-shadow(0 0 8px #ff2a2a); }
+
+/* Steering and pedals restyled to match */
+body.touch .tbtn[data-btn="left"], body.touch .tbtn[data-btn="right"] {
+  width: calc(118 * var(--u)); height: calc(118 * var(--u)); bottom: calc(89 * var(--u) + var(--sb));
+  border: 1.5px solid rgba(150, 185, 255, .4); background-color: rgba(40, 60, 110, .42); }
+body.touch .tbtn[data-btn="left"]  { left: calc(48 * var(--u) + var(--sl)); }
+body.touch .tbtn[data-btn="right"] { left: calc(225 * var(--u) + var(--sl)); }
+body.touch .tbtn[data-btn="gas"], body.touch .tbtn[data-btn="brake"] {
+  bottom: calc(87 * var(--u) + var(--sb)); padding: 0; font-size: 0; box-shadow: none;
+  border: 1.5px solid rgba(150, 185, 255, .4); border-radius: calc(24 * var(--u));
+  background-color: rgba(40, 60, 110, .42); background-position: center; background-repeat: no-repeat; }
+body.touch .tbtn[data-btn="gas"] {
+  right: calc(32 * var(--u) + var(--sr)); width: calc(99 * var(--u)); height: calc(186 * var(--u));
+  background-image: repeating-linear-gradient(transparent 0 9%, #8fa0c8 9% 13%, transparent 13% 20%);
+  background-size: 66% 78%; background-position: center 30%; }
+body.touch .tbtn[data-btn="brake"] {
+  right: calc(165 * var(--u) + var(--sr)); width: calc(98 * var(--u)); height: calc(132 * var(--u));
+  background-image: repeating-linear-gradient(transparent 0 10%, #8fa0c8 10% 17%, transparent 17% 33%);
+  background-size: 68% 62%; }
+body.touch .tbtn.down[data-btn] { background-color: rgba(56, 189, 248, .55); }
+
+/* The gear replaces pause; fullscreen now shows only on the pause screen */
+body.touch.playing #pause-btn, body.touch.playing #fs-btn { display: none; }
+
+/* STEP U2: closer match to the reference picture */
+.hb, #viewbtn { background: linear-gradient(rgba(165,195,245,.27), rgba(90,120,190,.2)); border-color: rgba(190,215,255,.34); }
+#hb-full { left: calc(376 * var(--u) + var(--sl)); width: calc(70 * var(--u)); }
+.hb svg .solid, #viewbtn svg .solid { fill: currentColor; stroke: none; fill-rule: evenodd; }
+#viewbtn svg path { fill: currentColor; }
+#viewbtn svg circle { fill: #35477a; }
+#hb-return::before, #viewbtn::before, #hb-full::before { content: ''; position: absolute; left: calc(-19 * var(--u));
+  top: 14%; bottom: 14%; width: 1px; background: rgba(160,185,240,.4); }
+#hb-hand { bottom: calc(278 * var(--u) + var(--sb)); height: calc(70 * var(--u)); }
+
+body.touch .tbtn[data-btn="left"], body.touch .tbtn[data-btn="right"] { width: calc(120 * var(--u)); height: calc(120 * var(--u));
+  bottom: calc(46 * var(--u) + var(--sb)); background-color: rgba(120,150,215,.25); border-color: rgba(190,215,255,.34); }
+body.touch .tbtn[data-btn="gas"], body.touch .tbtn[data-btn="brake"] { background-color: rgba(120,150,215,.25); border-color: rgba(190,215,255,.34); }
+body.touch .tbtn[data-btn="gas"] { bottom: calc(43 * var(--u) + var(--sb)); height: calc(193 * var(--u));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 20'%3E%3Cpath d='M7 0q11 13 4 18q-4 3-8 0q-7-5 4-18z' fill='%23dfe8ff'/%3E%3C/svg%3E"), repeating-linear-gradient(transparent 0 11%, #a9bbe6 11% 16%, transparent 16% 20%);
+  background-size: 15% 12%, 68% 76%; background-position: center 88%, center 22%; }
+body.touch .tbtn[data-btn="brake"] { bottom: calc(44 * var(--u) + var(--sb)); height: calc(137 * var(--u));
+  background-image: repeating-linear-gradient(transparent 0 14%, #a9bbe6 14% 24%, transparent 24% 33%),
+    radial-gradient(circle, rgba(190,210,255,.45) 1px, transparent 1.5px);
+  background-size: 70% 55%, calc(9 * var(--u)) calc(9 * var(--u)); background-position: center 30%, center; }
+body.touch .tbtn.down[data-btn] { background-color: rgba(56,189,248,.55); }
+
+/* Speedometer */
+body.touch.playing #speedo { top: auto; bottom: calc(6 * var(--u) + var(--sb)); display: block; min-width: 0; padding: 0;
+  width: calc(525 * var(--u)); height: calc(150 * var(--u)); border: 0; border-radius: 0; backdrop-filter: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='410 578 525 150' fill='none'%3E%3Cpath d='M512 670C540 600 610 578 672 578S805 600 833 670' stroke='%235b8fe0' stroke-width='3'/%3E%3Cpath d='M548 645C580 605 625 592 672 592S765 605 797 645' stroke='%238ea0cc' stroke-width='8' stroke-dasharray='2 10'/%3E%3Cpath d='M514 668q8-24 27-36M831 668q-8-24-27-36' stroke='%237dd3fc' stroke-width='7'/%3E%3Cpath d='M415 666h95M835 666h95M555 682h235' stroke='%234aa3ff' stroke-width='1.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+body.touch #speedo-num { position: absolute; right: calc(235 * var(--u)); top: calc(34 * var(--u)); line-height: 1;
+  font-size: calc(54 * var(--u)); font-weight: 600; min-width: 0; }
+body.touch #speedo-unit { position: absolute; left: calc(303 * var(--u)); top: calc(62 * var(--u)); font-size: calc(18 * var(--u)); opacity: 1; letter-spacing: 0; }
+#hb-dist { display: none; }
+body.touch #hb-dist { display: block; position: absolute; left: 0; right: 0; top: calc(108 * var(--u));
+  text-align: center; font-size: calc(17 * var(--u)); }
+body.touch #speedo-dist, body.touch #speedo-bar, body.touch #speedo-set { display: none; }
+
+/* Mini map */
+#minimap { display: none; position: fixed; left: 50%; top: var(--st); transform: translateX(-50%); z-index: 1400;
+  width: calc(230 * var(--u)); pointer-events: none; }
+body.touch.playing #minimap { display: block; }
+#minimap svg { width: 100%; display: block; }
+#mm-road { fill: none; stroke: rgba(190,210,255,.75); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#minimap circle { fill: #0d1838; stroke: #fff; stroke-width: 1.5; }
+#mm-car, #minimap text { fill: #fff; }
+#minimap text { font: 700 11px system-ui, sans-serif; text-anchor: middle; }
+
+@media (orientation: portrait) {
+  :root { --u: calc(100vw / 700); }
+  #hb-cruise, #hb-speed, #hb-pilot, #hb-gear { top: calc(95 * var(--u) + var(--st)); }
+  #minimap { display: none !important; }
 }
-#lightbtn span { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; font-size: 12px; }
-#lightbtn i { width: 22px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
-#lightbtn.lit i { background: #7dd3fc; box-shadow: 0 0 6px #7dd3fc; }
-#lightbtn[data-mode="on"] svg, #lightbtn[data-mode="on"].lit i { color: #ffe9a8; }
-#lightbtn[data-mode="on"].lit i { background: #ffe9a8; box-shadow: 0 0 6px #ffe9a8; }
-#lightbtn[data-mode="off"] svg { opacity: .4; }
 
-/* Top right row, left of the fullscreen and pause buttons (which touch.css places) */
-#topbar {
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  right: calc(124px + env(safe-area-inset-right, 0px));
-  gap: 8px; flex-wrap: wrap; justify-content: flex-end;
-  max-width: calc(100vw - 134px - env(safe-area-inset-right, 0px));
-}
-.pill { display: flex; height: 60px; overflow: hidden; }
-.pill .main, .solo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-.pill .main { width: 64px; }
-.pill .steps { width: 44px; display: flex; flex-direction: column; border-left: 1px solid rgba(234, 242, 255, .25);
-  opacity: .4; transition: opacity .15s; }
-#topbar.speedable .steps { opacity: 1; }
-.steps .act { flex: 1; display: flex; align-items: center; justify-content: center; }
-.steps svg { width: 20px; height: 20px; stroke: none; }
-.solo { width: 66px; height: 60px; }
-.solo b { font-size: 8.5px; }
+/* STEP U3: glows for the new symbols */
+#hb-lights .line { display: none; position: absolute; bottom: calc(2 * var(--u)); left: 33%; width: 34%;
+  height: calc(5 * var(--u)); border-radius: 3px; background: #6fd6ff; box-shadow: 0 0 6px #38bdf8; }
+#hb-lights.auto .line { display: block; }
+#hb-lights.lit .ic, #hb-cruise.lit .ic { color: #6fd6ff; filter: drop-shadow(0 0 3px #38bdf8) drop-shadow(0 0 7px #38bdf8); }
+#hb-hand.lit .ic, #hb-pilot .ic { color: #ff5a5a; filter: drop-shadow(0 0 3px #ff2a2a) drop-shadow(0 0 7px #ff2a2a); }
+#hb-pilot:active { background: rgba(120, 60, 80, .4); }
 
-/* "On" looks: cruise and autopilot light blue, the handbrake lights red */
-.pill.on .main { background: rgba(56, 189, 248, .55); color: #fff; }
-#hand.on { background: rgba(220, 70, 70, .7); border-color: #fca5a5; color: #fff; }
+/* STEP U3: less see-through pedals, no flame, dots on the brake */
+body.touch .tbtn[data-btn="gas"]:not(.down), body.touch .tbtn[data-btn="brake"]:not(.down) { background-color: rgba(84, 112, 176, .55); }
+body.touch .tbtn[data-btn="gas"] { background-image: repeating-linear-gradient(transparent 0 11%, #b9c9f0 11% 16%, transparent 16% 20%);
+  background-size: 68% 88%; background-position: center; }
+body.touch .tbtn[data-btn="brake"] { background-image: repeating-linear-gradient(transparent 0 14%, #b9c9f0 14% 24%, transparent 24% 33%);
+  background-size: 70% 55%; background-position: center 18%; }
+body.touch .tbtn[data-btn="brake"]::before { content: ''; position: absolute; left: 17%; right: 17%; bottom: 9%; height: 28%;
+  background: radial-gradient(circle, #c8d6fa 32%, transparent 40%) 0 0 / calc(11 * var(--u)) calc(11 * var(--u)); }
 
-@media (orientation: portrait) { /* narrow: the row wraps to two lines; the lights button gets slimmer */
-  #lightbtn { min-width: 100px; padding: 0 10px; gap: 8px; }
-}
+/* STEP U4: gauge lines on the same circle as the rim */
+body.touch.playing #speedo { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%27410%20578%20525%20150%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M509.7%20678A188%20188%200%200%201%20835.3%20678%27%20stroke%3D%27%235b8fe0%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M542.3%20662.7A170%20170%200%200%201%20802.7%20662.7%27%20stroke%3D%27%23a9bbe6%27%20stroke-width%3D%279%27%20stroke-dasharray%3D%272%2010%27/%3E%3Cpath%20d%3D%27M415%20678h94.7M835.3%20678h99.7M555%20683h235%27%20stroke%3D%27%234aa3ff%27%20stroke-width%3D%271.5%27/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+#hb-gauge { display: none; }
+body.touch #hb-gauge { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  fill: none; stroke: #6fd6ff; stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 4px #38bdf8); }
+#hb-gauge path { transition: stroke-dasharray .15s linear; }
+
+/* STEP U4: darker backing in bright scenes (--shade is set by environment.js) */
+.hb, #viewbtn { background-color: rgba(8, 16, 40, var(--shade, .2)); }
+body.touch .tbtn[data-btn="left"], body.touch .tbtn[data-btn="right"] { box-shadow: inset 0 0 0 99px rgba(8, 16, 40, var(--shade, .2)); }
+body.touch #speedo::before { content: ''; position: absolute; inset: 0 8% -4%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(8, 16, 40, var(--shade, .2)), transparent); }
+#minimap svg { filter: drop-shadow(0 0 2px rgba(8, 16, 40, .9)) drop-shadow(0 0 5px rgba(8, 16, 40, var(--shade, .2))); }
+#hb-pilot .ic { filter: drop-shadow(0 0 2px #ff2a2a); }
+body.touch .tbtn[data-btn="brake"]::before { bottom: calc(14 * var(--u)); height: calc(33 * var(--u)); }

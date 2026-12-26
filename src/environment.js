@@ -75,6 +75,14 @@ export function createEnvironment(scene, sun, ambient) {
       const height = THREE.MathUtils.smoothstep(Math.sin(angle), 0, 0.6);
       sun.color.copy(lightLow).lerp(lightHigh, height);
 
+      // STEP U4 NEW: tell the phone UI how much backing it needs (bright day = more, night = little)
+      const bright = { snow: 0.6, desert: 0.5, forest: 0.4 }[CONFIG.biome.current] ?? 0.4;
+      const shade = (0.12 + (bright - 0.12) * (1 - this.darkness)).toFixed(2);
+      if (shade !== this.shade) {
+        this.shade = shade;
+        document.documentElement.style.setProperty('--shade', shade);
+      }
+
       sky.update(angle, this.darkness, this.weather, dt, scene.background);   // STEP S4 CHANGED
     },
 

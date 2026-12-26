@@ -1,18 +1,1 @@
-/* STEP C8 NEW: next to the lights button. Hidden unless a touch screen is playing. */
-#viewbtn {
-  display: none; position: fixed; z-index: 1450; box-sizing: border-box;
-  top: calc(10px + env(safe-area-inset-top, 0px));
-  left: calc(max(10px, env(safe-area-inset-left, 0px) - 16px) + 122px);
-  width: 60px; height: 52px; align-items: center; justify-content: center;
-  border-radius: 18px; border: 1.5px solid rgba(234, 242, 255, .42);
-  background: rgba(10, 18, 32, .34); color: #eaf2ff;
-  font: 700 11px system-ui, sans-serif; letter-spacing: .06em;
-  touch-action: none; user-select: none; -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-body.touch.playing #viewbtn { display: flex; }
-#viewbtn:active { background: rgba(125, 211, 252, .45); }
-@media (orientation: portrait) { /* narrow screen: go under the lights button */
-  #viewbtn { top: calc(70px + env(safe-area-inset-top, 0px));
-    left: max(10px, calc(env(safe-area-inset-left, 0px) - 16px)); }
-}
+/* STEP U1: the camera button is now styled in buttons.css */
