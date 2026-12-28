@@ -88,7 +88,7 @@ export function createButtons() {
   const number = els.speed.querySelector('i');
   let shown = '';
   // STEP U4 NEW: the blue lines climb the rim with speed and meet at the top
-  const TOP_KMH = 108;   // speed at which the two lines meet
+  const TOP_KMH = 140;   // speed at which the two lines meet
   let gauge = null, lastLen = 0;
   const climb = () => {
     const speedo = document.getElementById('speedo');

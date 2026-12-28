@@ -2,6 +2,10 @@ import { CONFIG } from './config.js';
 import { recoverStep } from './recover.js';   // STEP R1 NEW
 import { collide } from './world/colliders.js';   // STEP C1 NEW
 
+// STEP S1 NEW: top speed about 140 km/h (accel / drag = 39 m/s). Move to config.js at cleanup
+CONFIG.vehicle.accel = 15.6;
+CONFIG.cruise.max = 39;
+
 // CHANGED: world-space state. Start position and heading are passed in.
 // STEP G5 NEW: roadDist = distance to the road centre (set by main.js each frame),
 // surface = 0 on the road .. 1 on grass (smoothed).

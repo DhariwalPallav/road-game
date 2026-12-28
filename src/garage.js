@@ -1,100 +1,197 @@
-// The garage panel. It lives INSIDE the menu (in the element with id "garage-slot"),
-// so it is shown and hidden together with the menu. Styling is in ui.css (#garage) and garage.css.
+// STEP G4 (whole file): the showroom garage. Pick a part, a paint and a finish.
+// The camera and car turning are in garageStage.js. Styling is in garage.css.
 import './garage.css';
-import { PAINTS, isUnlocked } from './paints.js';                 // STEP M12 NEW
-import { journey, formatDistance } from './journey.js';           // STEP M12 NEW
-import { getSpeedUnit } from './hud.js';                          // STEP M12 NEW
+import { journey } from './journey.js';   // STEP G6 NEW: coins come from distance driven
 
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+// STEP G6 NEW: the price of "Any colour"
+const PRICE = 50;          // coins each time a custom colour is applied
+const COINS_PER_KM = 10;   // earned by driving
+const WALLET_KEY = 'roadgame.wallet';
+
+const STYLE_KEY = 'roadgame.style';
+// STEP G5: black and white are kept back, to be rare unlocks later
+const BODY = [['Crimson', '#a3101f'], ['Copper', '#b5562f'], ['Ocean', '#14609e'], ['Emerald', '#0f6b4a']];
+const PARTS = [
+  { id: 'body',    name: 'Body',    color: 'color',        metal: 'paintMetal',   rough: 'paintRough',   normal: [0.45, 0.3],  paints: BODY },
+  { id: 'roof',    name: 'Roof',    color: 'roofColor',    metal: 'roofMetal',    rough: 'roofRough',    normal: [0.4, 0.5],   paints: BODY },
+  { id: 'spoiler', name: 'Spoiler', color: 'spoilerColor', metal: 'spoilerMetal', rough: 'spoilerRough', normal: [0.4, 0.5],   paints: BODY },
+  { id: 'rim',     name: 'Rims',    color: 'rimColor',     metal: 'rimMetal',     rough: 'rimRough',     normal: [0.85, 0.3],
+    paints: [['Silver', '#b9c0cb'], ['Gunmetal', '#4a4e57'], ['Bronze', '#8a6236'], ['Gold', '#c9a227']] },
+  { id: 'glass',   name: 'Glass',   color: 'glassColor',   metal: 'glassMetal',   rough: 'glassRough',   normal: [0.6, 0.05],
+    paints: [['Smoke', '#0f1a24'], ['Blue', '#123a6b'], ['Bronze', '#5a3a12'], ['Green', '#103d30']] },
+  { id: 'brake',   name: 'Brakes',  color: 'caliperColor',
+    paints: [['Yellow', '#e8b800'], ['Red', '#d11f1f'], ['Blue', '#1f6fe0'], ['Green', '#1fae52']] },
+];
+// one tap sets both metallic and rough
+const FINISHES = [['Gloss', 0.2, 0.12], ['Metallic', 0.75, 0.3], ['Matte', 0.1, 0.85], ['Chrome', 1, 0.05]];
+const KEYS = ['color', 'spoiler', 'glassOpacity',
+  ...PARTS.flatMap((p) => [p.color, p.metal, p.rough]).filter((k) => k && k !== 'color')];
+
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls ?? '', textContent: text ?? '' });
+const button = (cls, text, pressed, onTap) => {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  if (pressed !== null) b.setAttribute('aria-pressed', String(pressed));
+  b.addEventListener('click', onTap);
+  return b;
+};
+const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 export function createGarage(state, onChange) {
-  const panel = document.createElement('div');
-  panel.id = 'garage';
-
-  function add(text, el, key, parse = (v) => v) {
-    const row = document.createElement('label');
-    const name = document.createElement('span');     // STEP 6 NEW: fixed-width name for tidy rows
-    name.textContent = text;
-    row.append(name, el);
-    panel.append(row);
-    el.addEventListener('input', () => { state[key] = parse(el.value); onChange(state); });
-    el.addEventListener('change', () => el.blur());   // give keys back to the game
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STYLE_KEY)) ?? {}; } catch { /* storage blocked */ }
+  for (const key of KEYS) if (saved[key] !== undefined) state[key] = saved[key];
+  state.wheelScale = 1;
+  state.rideHeight = 0.05;
+  let wallet = { spent: 0, owned: [] };
+  try { wallet = { ...wallet, ...JSON.parse(localStorage.getItem(WALLET_KEY)) }; } catch { /* storage blocked */ }
+  const coins = () => Math.max(0, Math.floor((journey.total / 1000) * COINS_PER_KM) - wallet.spent);
+  let trying = null;   // a colour being previewed but not paid for: { key, before }
+  // colours saved earlier that are neither offered nor bought go back to the normal look
+  for (const part of PARTS) {
+    const now = String(state[part.color] ?? '').toLowerCase();
+    if (!part.paints.some(([, c]) => c === now) && !wallet.owned.includes(now)) state[part.color] = part.id === 'body' ? BODY[0][1] : '';
   }
 
-  // STEP M12 CHANGED: paint is a row of swatches; some unlock with lifetime distance
-  const block = document.createElement('div');
-  block.className = 'paint-block';
-  block.innerHTML = '<span>Paint</span><div class="paints"></div>' +
-                    '<div class="paint-info"></div><div class="paint-bar"><i></i></div>';
-  const paintsEl = block.querySelector('.paints');
-  const infoEl = block.querySelector('.paint-info');
-  const barEl = block.querySelector('.paint-bar i');
+  function changed() {
+    const style = {};
+    for (const key of KEYS) style[key] = state[key];
+    try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch { /* ignore */ }
+    onChange(state);
+  }
 
-  const swatches = PAINTS.map((paint) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.style.background = paint.color;
-    b.title = paint.name;
-    b.innerHTML = LOCK;
-    b.addEventListener('click', () => {
-      const open = isUnlocked(paint, journey.total);
-      if (open) {
-        state.color = paint.color;
-        onChange(state);
-      }
-      refreshPaints();                       // redraw first...
-      if (!open) {                           // ...then show the message, so it is not wiped
-        const left = formatDistance(paint.unlockAt - journey.total, getSpeedUnit());
-        infoEl.textContent = `${paint.name} unlocks after ${left} more driving.`;
-      }
-      b.blur();
-    });
-    paintsEl.append(b);
-    return b;
-  });
+  const panel = el('div');
+  panel.id = 'garage';
+  const hint = el('div', 'g-hint', 'Make it yours. Drag the car to turn it.');
+  const tabs = el('div', 'g-tabs');
+  const card = el('div', 'g-card');
+  const foot = el('div', 'g-foot');
+  panel.append(hint, tabs, card, foot);
+  let current = PARTS[0];
+  // STEP G6 NEW: take back a preview that was not paid for
+  function cancelTry() {
+    if (!trying) return;
+    state[trying.key] = trying.before;
+    trying = null;
+    onChange(state);
+  }
+  const set = (values) => { cancelTry(); Object.assign(state, values); changed(); };
+  function pay() {
+    if (!trying || coins() < PRICE) return;
+    wallet.spent += PRICE;
+    wallet.owned.push(String(state[trying.key]).toLowerCase());
+    try { localStorage.setItem(WALLET_KEY, JSON.stringify(wallet)); } catch { /* ignore */ }
+    trying = null;
+    changed();
+    draw();
+  }
+  const value = (key, normal) => (state[key] === undefined || state[key] === '' ? normal : state[key]);
 
-  // Re-reads the distance and the chosen colour. Called at start and whenever the garage opens.
-  function refreshPaints() {
-    const total = journey.total;
-    const unit = getSpeedUnit();
-    PAINTS.forEach((paint, i) => {
-      swatches[i].classList.toggle('locked', !isUnlocked(paint, total));
-      swatches[i].setAttribute('aria-pressed', String(state.color?.toLowerCase() === paint.color));
+  function slider(label, key, normal, min, max) {
+    const row = el('div', 'g-row');
+    const out = el('b');
+    const input = Object.assign(el('input'), { type: 'range', min, max, step: 0.05 });
+    input.value = value(key, normal);
+    input.setAttribute('aria-label', label);
+    const show = () => { out.textContent = `${Math.round(input.value * 100)}%`; };
+    input.addEventListener('input', () => { show(); set({ [key]: Number(input.value) }); });
+    input.addEventListener('change', () => { input.blur(); draw(); });
+    show();
+    row.append(el('span', '', label), input, out);
+    return row;
+  }
+
+  function draw() {
+    const part = current, chosen = String(state[part.color] ?? '').toLowerCase();
+    for (const t of tabs.children) t.setAttribute('aria-pressed', String(t.dataset.id === part.id));
+    card.textContent = '';
+
+    const paints = el('div', 'g-paints');
+    for (const [name, colour] of part.paints) {
+      const b = button('g-paint', '', chosen === colour, () => { set({ [part.color]: colour }); draw(); });
+      const dot = el('i');
+      dot.style.setProperty('--c', colour);
+      b.append(dot, el('small', '', name));
+      paints.append(b);
+    }
+    // STEP G6 NEW: any colour: try it on the car for free, pay to keep it
+    const custom = el('label', 'g-paint g-any');
+    const picker = Object.assign(el('input', 'g-custom'), { type: 'color', value: chosen || '#888888' });
+    picker.addEventListener('input', () => {
+      trying ??= { key: part.color, before: state[part.color] };
+      state[part.color] = picker.value;
+      onChange(state);   // preview only: nothing is saved as yours yet
     });
-    const next = PAINTS.find((p) => !isUnlocked(p, total));
-    if (next) {
-      infoEl.textContent = `Next paint: ${next.name} at ${formatDistance(next.unlockAt, unit)} ` +
-                           `(${formatDistance(next.unlockAt - total, unit)} to go)`;
-      barEl.style.width = `${Math.min(100, (total / next.unlockAt) * 100)}%`;
-    } else {
-      infoEl.textContent = 'All paints unlocked!';
-      barEl.style.width = '100%';
+    picker.addEventListener('change', draw);
+    custom.append(picker, el('small', '', `Any colour · ${PRICE} coins`));
+    paints.append(custom);
+    card.append(el('h3', '', `Colour · you have ${coins()} coins`), paints);
+    if (trying) {
+      const enough = coins() >= PRICE;
+      const buy = button('g-buy', enough ? `Keep this colour · ${PRICE} coins` : `Drive ${((PRICE - coins()) / COINS_PER_KM).toFixed(1)} km more to keep it`, null, pay);
+      buy.disabled = !enough;
+      card.append(buy, button('g-original', 'Cancel', null, () => { cancelTry(); draw(); }));
+    }
+
+    if (part.metal) {
+      const [metal, rough] = part.normal;
+      if (part.id !== 'glass') {
+        card.append(el('h3', '', 'Finish'));
+        const finishes = el('div', 'g-choice');
+        for (const [name, m, r] of FINISHES) {
+          finishes.append(button('', name, state[part.metal] === m && state[part.rough] === r,
+            () => { set({ [part.metal]: m, [part.rough]: r }); draw(); }));
+        }
+        card.append(finishes);
+      }
+      card.append(el('h3', '', 'Fine tune'), slider('Metallic', part.metal, metal, 0, 1), slider('Rough', part.rough, rough, 0.05, 1));
+    }
+    if (part.id === 'glass') card.append(slider('Darkness', 'glassOpacity', 0.45, 0.15, 0.95));
+    if (part.id === 'spoiler') {
+      const styles = el('div', 'g-choice');
+      for (const s of ['none', 'small', 'large']) {
+        styles.append(button('', s, state.spoiler === s, () => { set({ spoiler: s }); draw(); }));
+      }
+      card.append(el('h3', '', 'Size'), styles);
+    }
+    if (part.id !== 'body') {
+      card.append(button('g-original', 'Factory colour', null, () => {
+        set({ [part.color]: '', ...(part.metal && { [part.metal]: '', [part.rough]: '' }) });
+        draw();
+      }));
     }
   }
-  panel.append(block);
-  refreshPaints();
 
-  const wheels = Object.assign(document.createElement('input'),
-    { type: 'range', min: 0.8, max: 1.4, step: 0.05, value: state.wheelScale });
-  const ride = Object.assign(document.createElement('input'),
-    { type: 'range', min: 0, max: 0.3, step: 0.01, value: state.rideHeight });
-  const spoiler = document.createElement('select');
-  for (const s of ['none', 'small', 'large']) spoiler.add(new Option(s, s));
-  spoiler.value = state.spoiler;
+  for (const part of PARTS) tabs.append(button('', part.name, false, () => { cancelTry(); current = part; draw(); }));
+  PARTS.forEach((part, i) => { tabs.children[i].dataset.id = part.id; });
 
-  add('Wheel size', wheels, 'wheelScale', Number);
-  add('Ride height', ride, 'rideHeight', Number);
-  add('Spoiler', spoiler, 'spoiler');
+  foot.append(
+    button('g-surprise', 'Surprise me', null, () => {
+      const values = { spoiler: any(['none', 'small', 'large']) };
+      for (const part of PARTS) values[part.color] = any(part.paints)[1];
+      const [, m, r] = any(FINISHES.slice(0, 3));
+      set({ ...values, paintMetal: m, paintRough: r });
+      draw();
+    }),
+    button('', 'Reset', null, () => {
+      trying = null;
+      for (const key of KEYS) state[key] = '';
+      state.color = BODY[0][1];
+      state.spoiler = 'none';
+      changed();
+      draw();
+    }));
+  draw();
 
-  // STEP 6 CHANGED: no position:fixed box and no G key any more.
-  // createUI() runs first and makes the slot; the fallback keeps the garage alive if it is missing.
   (document.getElementById('garage-slot') ?? document.body).append(panel);
+  onChange(state);
 
-  // STEP M12 NEW: refresh the locks each time the menu switches to the garage view
+  // STEP G6 NEW: leaving the garage drops an unpaid colour; opening it updates the coins
   const menu = document.getElementById('menu');
   if (menu) {
-    new MutationObserver(() => { if (menu.dataset.view === 'garage') refreshPaints(); })
-      .observe(menu, { attributes: true, attributeFilter: ['data-view'] });
+    new MutationObserver(() => {
+      if (menu.dataset.view === 'garage' && !menu.classList.contains('hidden')) draw();
+      else cancelTry();
+    }).observe(menu, { attributes: true, attributeFilter: ['data-view', 'class'] });
   }
 }

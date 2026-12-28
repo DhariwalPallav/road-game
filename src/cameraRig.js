@@ -4,6 +4,7 @@ import { ZOOM, ORBIT, VIEWS } from './cameraConfig.js';
 import { setupPinch } from './pinch.js';
 import { createViewButton } from './viewButton.js';   // STEP C8 NEW
 import { heightAt } from './world/chunks.js';
+import { stage, useCamera } from './garageStage.js';   // STEP G4 NEW
 
 // STEP C7 CHANGED (whole file): ONE pivot. The camera circles it and always looks at it.
 
@@ -60,7 +61,8 @@ const level = new THREE.Quaternion();
 
 // STEP C9 CHANGED: bonnet and road view are bolted to the car. No dragging, no zoom.
 function fixedCamera(camera, car) {
-  const spot = VIEWS[view];
+  // STEP M1 CHANGED: positions for the new car's shape
+  const spot = view === 'bonnet' ? { y: 1.28, z: -1.0, drop: 0.55 } : { y: 0.72, z: -2.55, drop: 0.4 };
   // STEP C10 CHANGED: follow the car's visible body, so hops and rolls are included
   const shell = car.userData.roll?.group.children[0] ?? car;
   car.updateMatrixWorld(true);
@@ -110,6 +112,8 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // same feel at any frame r
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 export function updateCamera(camera, target, dt, speed, yaw = 0) {
+  useCamera(camera);        // STEP G4 NEW
+  if (stage.open) return;   // the garage is moving the camera
   const t = ease(CONFIG.camDamping, dt);
   camYaw += angleDiff(yaw, camYaw) * ease(CONFIG.camYawDamping, dt);
   if (baseY === null) baseY = target.position.y;
