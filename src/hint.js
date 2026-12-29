@@ -5,7 +5,8 @@ import { input } from './input.js';
 const KEY = 'roadgame.hintSeen';
 const GIVE_UP = 15; // seconds of play after which the hint fades (it returns next visit if you never drove)
 const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
-const TEXT = IS_TOUCH ? 'Hold <b>GAS</b> to drive' : 'Press <kbd>W</kbd> or <kbd>↑</kbd> to drive';
+// CHANGED: the phone pedals have no "GAS" label, so say which pedal
+const TEXT = IS_TOUCH ? 'Hold the <b>right pedal</b> to drive' : 'Press <kbd>W</kbd> or <kbd>↑</kbd> to drive';
 
 export function startHint() {
   try { if (localStorage.getItem(KEY) === '1') return; } catch { /* storage blocked: show it */ }

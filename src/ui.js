@@ -11,12 +11,20 @@ export const ui = { paused: true };
 // STEP M8 NEW: the controls a player needs differ by device, so the menu hint does too
 const IS_TOUCH = window.matchMedia('(pointer: coarse)').matches;
 function menuHint() {
+  // CHANGED: text now matches the current controls (autopilot left out)
   return IS_TOUCH
-    ? 'Hold <b>GAS</b> to drive &nbsp; Steer with the arrows<br>Tap the top buttons for cruise and autopilot'
-    : '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive &nbsp; <kbd>Space</kbd> handbrake<br>' +
-      '<kbd>C</kbd> cruise &nbsp; <kbd>Q</kbd> <kbd>E</kbd> set speed &nbsp; <kbd>P</kbd> autopilot<br>' +
-      '<kbd>L</kbd> lights &nbsp; <kbd>Esc</kbd> pause';
+    ? 'Hold the <b>right pedal</b> to drive &nbsp; Steer with the arrows<br>Tap the top buttons for cruise and lights'
+    : '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows drive &nbsp; <kbd>Space</kbd> handbrake<br>' +
+      '<kbd>M</kbd> cruise &nbsp; <kbd>,</kbd> <kbd>.</kbd> or <kbd>[</kbd> <kbd>]</kbd> set speed<br>' +
+      '<kbd>C</kbd> camera &nbsp; <kbd>R</kbd> return to road<br>' +
+      '<kbd>L</kbd> lights &nbsp; <kbd>H</kbd> low/high beam<br>' +
+      '<kbd>Shift</kbd>+<kbd>F</kbd> fullscreen &nbsp; <kbd>O</kbd> or <kbd>Esc</kbd> menu';
 }
+
+// CHANGED: required licence credit for the car model (CC BY 4.0). Plain text, no clickable link.
+const CREDIT =
+  'Car model "Super Saloon" by vinish.dev, licensed CC BY 4.0 (modified)<br>' +
+  'creativecommons.org/licenses/by/4.0/';
 
 // STEP M9 NEW: which weather each biome allows. Snowfall belongs to the snow biome only.
 // (A sandstorm for the desert will be added here later.)
@@ -46,6 +54,8 @@ export function createUI(renderer, game) {
         <button class="btn2" data-go="garage">GARAGE</button>
         <button class="btn2" data-go="settings">SETTINGS</button>
         <p class="hint">${menuHint()}</p>
+        <!-- CHANGED: car credit -->
+        <p style="font-size:11px; opacity:0.6; margin:8px 0 0">${CREDIT}</p>
       </div>
 
       <div class="view" data-v="settings">
@@ -108,7 +118,7 @@ export function createUI(renderer, game) {
   const pauseBtn = document.createElement('button');
   pauseBtn.id = 'pause-btn';
   pauseBtn.textContent = 'II';
-  pauseBtn.title = 'Pause (Esc)';
+  pauseBtn.title = 'Pause (O or Esc)';
   document.body.append(menu, pauseBtn);
 
   // Fullscreen button (only if the browser supports it)
@@ -230,9 +240,11 @@ export function createUI(renderer, game) {
   playBtn.addEventListener('click', () => { started = true; setPaused(false); });
   pauseBtn.addEventListener('click', () => setPaused(true));
 
-  // Inside Settings or Garage, Esc goes back; in the main view it pauses/resumes
+  // CHANGED: O (Options) works like Esc, but does not leave fullscreen.
+  // Inside Settings or Garage it goes back; in the main view it pauses/resumes
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+    const isO = e.code === 'KeyO' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (e.key !== 'Escape' && !isO) return;
     if (ui.paused && currentView !== 'main') { showView('main'); return; }
     if (started) setPaused(!ui.paused);
   });
