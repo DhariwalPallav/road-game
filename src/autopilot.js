@@ -30,9 +30,7 @@ function maxCurv(s0, dist) {
   return m;
 }
 
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyP' && !e.repeat) autopilot.on = !autopilot.on;
-});
+// CHANGED: the P key is removed until after launch, so autopilot.on stays false
 
 // Returns { throttle, brake, steer }: the same shape a player's input has.
 // v is the free-steering vehicle: { x, z, yaw, speed, steerAngle }

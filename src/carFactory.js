@@ -5,7 +5,7 @@ import { pose } from './world/roll.js';
 import { loadCarModel, env } from './carModel.js';
 
 const LENGTH = 4.6, WIDTH = 1.9, WHEEL_R = 0.34;
-const PLATE = 'LPH 2027';   // STEP M2 NEW: your own made-up number plate
+const PLATE = 'HORNY';   // STEP M2 NEW: your own made-up number plate
 
 // STEP M2 NEW: each headlamp. Low or high is read from CONFIG.lights.beam.distance (set by the beam button)
 const LAMPS = {

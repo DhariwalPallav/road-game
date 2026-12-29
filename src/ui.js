@@ -4,6 +4,7 @@ import { quality } from './quality.js';   // STEP P3 CHANGED
 import { gameplayStart, gameplayStop } from './sdk.js';
 import { getSpeedUnit, setSpeedUnit } from './hud.js';
 import { startHint } from './hint.js';    // STEP M8 NEW
+import { input, toggleParking } from './input.js';   // CHANGED: to release the handbrake
 
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
@@ -203,6 +204,7 @@ export function createUI(renderer, game) {
   roadSel.addEventListener('change', () => roadSel.blur());
   newRoadBtn.addEventListener('click', () => {
     game.newRoad(roadSel.value);
+    if (input.parking) toggleParking();   // CHANGED: a new road starts with the handbrake off
     newRoadBtn.blur();
   });
 

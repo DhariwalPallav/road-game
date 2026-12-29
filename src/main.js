@@ -14,6 +14,7 @@ import { createGarage } from './garage.js';
 import { loadGarage, saveGarage, loadBiome, saveBiome } from './save.js';   // STEP B3 CHANGED
 import { createEnvironment } from './environment.js';
 import { createWeather } from './weather.js';
+import { createBirds } from './birds.js';   // STEP BIRDS NEW
 import { autopilot, driveAutopilot } from './autopilot.js';
 import { cruise, updateCruise, cruiseControls } from './cruise.js';
 import { startAudio, updateAudio } from './audio.js';
@@ -68,6 +69,7 @@ scene.fog = new THREE.Fog(CONFIG.skyColor, CONFIG.fogNear, CONFIG.fogFar);
 
 const env = createEnvironment(scene, sun, ambient);
 const weather = createWeather(scene, camera);
+const birds = createBirds(scene);   // STEP BIRDS NEW
 
 // ONE shared weather state, used by the menu AND the debug panel
 const weatherState = { type: 'clear' };
@@ -382,7 +384,14 @@ function frame(now) {
   for (const pivot of car.userData.frontPivots) pivot.rotation.y = vehicle.steerAngle;
 
   env.update(dt);
-  updateAudio(vehicle.speed);
+  const birdSound = birds.update(dt, env, vehicle, weatherState.type);
+  updateAudio(
+    vehicle.speed,
+    vehicle.surface,
+    birdSound,
+    { darkness: env.darkness, biome: CONFIG.biome.current, weather: weatherState.type },
+    { throttle: controls.throttle, brake: controls.brake, handbrake: controls.handbrake, steer: controls.steer }   // STEP AUDIO3 CHANGED
+  );
 
   updateCamera(camera, car, dt, Math.abs(vehicle.speed), vehicle.yaw);
   env.followCamera(camera);   // STEP S1 NEW: the sky stays around the camera

@@ -47,7 +47,7 @@ const LIST = [
   ['return', () => key('KeyR'), ic('ret')],
   ['full', null, ic('full')],
   ['cruise', toggleCruise, ic('cruise')],
-  ['pilot', null, ic('pilot')],        // STEP U3: autopilot is switched off for now (red)
+  // CHANGED: the autopilot button is removed until after launch
   ['gear', () => document.getElementById('pause-btn')?.click(), ic('gear')],
   ['hand', toggleParking, ic('hand')],
 ];

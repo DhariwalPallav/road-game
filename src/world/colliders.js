@@ -4,8 +4,8 @@ import { ROLL, startRoll } from './roll.js';   // STEP C2 NEW
 export const COLLIDE = {
   trunk: 0.35,      // tree circle radius (metres, times the tree's size)
   rock: 0.85,       // rock circle radius (times the rock's size)
-  carRadius: 0.95,  // the car is two circles of this size...
-  carHalf: 1.1,     // ...this far in front of and behind its middle
+  carRadius: 0.95,  // the car is three circles of this size (half the car's width)...
+  carHalf: 1.35,    // CHANGED: front and back circles this far from the middle (1.35 + 0.95 = half of 4.6 m)
   slow: 0.8,        // share of speed lost in a head-on hit
   bounce: 0.2,      // share of speed thrown back in a hard head-on hit
 };
@@ -34,7 +34,7 @@ export function collide(v) {
   for (let i = cx - 1; i <= cx + 1; i++) {
     for (let j = cz - 1; j <= cz + 1; j++) {
       for (const s of chunks.get(`${i},${j}`) ?? []) {
-        for (const end of [1, -1]) {   // front circle, then back circle
+        for (const end of [1, 0, -1]) {   // CHANGED: front, middle, back circle
           const dx = v.x + fx * end * COLLIDE.carHalf - s.x;
           const dz = v.z + fz * end * COLLIDE.carHalf - s.z;
           const min = s.r + COLLIDE.carRadius;
