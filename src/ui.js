@@ -32,7 +32,7 @@ function menuHint() {
 
 // CHANGED: required licence credit for the car model (CC BY 4.0). Plain text, no clickable link.
 const CREDIT =
-  'Car model "Super Saloon" by vinish.dev, licensed CC BY 4.0 (modified)<br>' +
+  'Car model "Super Saloon" by vinish.dev (vinish.dev/free-3d-models), licensed CC BY 4.0 (modified)<br>' +
   'creativecommons.org/licenses/by/4.0/';
 
 // STEP M9 NEW: which weather each biome allows. Snowfall belongs to the snow biome only.
