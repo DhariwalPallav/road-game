@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import GUI from 'lil-gui';
-import Stats from 'stats.js';
 import { CONFIG } from './config.js';
 import { input } from './input.js';
 import { updateCamera } from './cameraRig.js';
@@ -21,9 +19,7 @@ import { startAudio, updateAudio } from './audio.js';
 import { ui, createUI } from './ui.js';
 import { quality, loadQuality, applyQuality } from './quality.js';   // STEP P3 CHANGED
 import { createHud } from './hud.js';
-import { createRoadMap } from './roadMap.js';
-
-const DEBUG = new URLSearchParams(location.search).has('debug');
+// CHANGED: the debug tools (?debug panel, stats graphs, road map, timers) are removed for release
 
 // STEP M10 NEW: the car never rolls more than this sideways (radians, 0.35 = about 20 degrees).
 // Move to config.js at cleanup.
@@ -71,7 +67,7 @@ const env = createEnvironment(scene, sun, ambient);
 const weather = createWeather(scene, camera);
 const birds = createBirds(scene);   // STEP BIRDS NEW
 
-// ONE shared weather state, used by the menu AND the debug panel
+// ONE shared weather state, used by the menu
 const weatherState = { type: 'clear' };
 function setWeather(name) {
   weatherState.type = name;
@@ -129,7 +125,6 @@ const chunkManager = createChunkManager(scene);
 // convention as the car's yaw, so yaw = theta.
 const start = roadPoint(0);
 const vehicle = createVehicle(start.x, start.z, start.theta);
-const readout = { speed: 0, s: 0, offset: 0 };
 
 // Where the car is relative to the road
 const carRoad = { s: 0, dist: Infinity, x: 0, z: 0, theta: 0, offset: 0 };
@@ -185,108 +180,10 @@ function newRoad(styleName) {
   warmup = 60;   // the loop runs normally for 60 frames even in the menu, so the new world shows
 }
 
-// Dev tools exist only with ?debug in the URL
-let stats = null;
-if (DEBUG) {
-  stats = new Stats();
-  stats.dom.style.top = 'auto';
-  stats.dom.style.bottom = '0';
-  document.body.appendChild(stats.dom);
-
-  createRoadMap();
-
-  // Draw-call / leak check every 2 seconds (replaces the old always-on timer)
-  setInterval(() => {
-    console.log('draw calls:', renderer.info.render.calls,
-                'geometries:', renderer.info.memory.geometries,
-                'triangles:', renderer.info.render.triangles);
-  }, 2000);
-
-  // Live tuning sliders
-  const gui = new GUI();
-  const rd = gui.addFolder('Road');
-  rd.add(readout, 's').name('s along road (m)').listen();
-  rd.add(readout, 'offset').name('offset (+ = left)').listen();
-  rd.add(vehicle, 'surface', 0, 1).name('surface (0 road, 1 grass)').listen();   // STEP G5 NEW
-  const f = gui.addFolder('Vehicle');
-  f.add(CONFIG.vehicle, 'accel', 5, 60);
-  f.add(CONFIG.vehicle, 'drag', 0.05, 1);
-  f.add(CONFIG.vehicle, 'wheelBase', 1.5, 4);
-  f.add(CONFIG.vehicle, 'steerLow', 0.2, 1);
-  f.add(CONFIG.vehicle, 'steerHigh', 0.02, 0.5);
-  f.add(CONFIG.vehicle, 'steerFalloffSpeed', 5, 50);
-  f.add(CONFIG.vehicle, 'steerRate', 1, 20);
-  f.add(CONFIG.vehicle, 'handbrakePower', 5, 80);
-  f.add(CONFIG.vehicle, 'handbrakeTurnBoost', 1, 3);
-  const lt = gui.addFolder('Lights');
-  lt.add(CONFIG.lights, 'headOn', 0, 10);
-  lt.add(CONFIG.lights, 'tailIdle', 0, 2);
-  lt.add(CONFIG.lights, 'tailOn', 0, 5);
-  lt.add(CONFIG.lights, 'brake', 0, 10);
-  lt.add(CONFIG.lights, 'autoDarkness', 0, 1);
-  const bm = lt.addFolder('Beam');
-  bm.add(CONFIG.lights.beam, 'intensity', 0, 2000);
-  bm.add(CONFIG.lights.beam, 'distance', 10, 150);
-  bm.add(CONFIG.lights.beam, 'angle', 0.1, 1.2);
-  bm.add(CONFIG.lights.beam, 'penumbra', 0, 1);
-  bm.add(CONFIG.lights.beam, 'aim', 5, 60);
-  const t = gui.addFolder('Time');
-  t.add(env, 'time', 0, 1, 0.001).listen();
-  t.add(env, 'darkness').listen();
-  t.add(env, 'cycle').listen();
-  t.add(CONFIG.time, 'dayLength', 10, 600);
-  const w = gui.addFolder('Weather');
-  // Uses the shared weatherState; .listen() follows menu changes
-  w.add(weatherState, 'type', ['clear', 'fog', 'rain', 'snow'])
-    .listen()
-    .onChange(setWeather);   // STEP S2 CHANGED
-  const a = gui.addFolder('Autopilot (P)');
-  a.add(autopilot, 'on').listen();
-  a.add(autopilot, 'offset').name('offset from centre (m)').listen();
-  a.add(autopilot, 'want').listen();
-  a.add(autopilot, 'curv').listen();
-  // The autopilot's top speed is cruise.target (see the Cruise folder).
-  a.add(CONFIG.autopilot, 'curveK', 0, 500);
-  a.add(CONFIG.autopilot, 'steerGain', 0.2, 5);
-  a.add(CONFIG.autopilot, 'lookBase', 4, 30);
-  a.add(CONFIG.autopilot, 'lookTime', 0, 3);
-  a.add(CONFIG.autopilot, 'cutMax', 0, 10);
-  a.add(CONFIG.autopilot, 'lookMin', 3, 15);
-  a.add(CONFIG.autopilot, 'drift', 0, 2);
-  a.add(CONFIG.autopilot, 'steerTau', 0, 0.8);
-  a.add(CONFIG.autopilot, 'throttleRate', 0.2, 10);
-  a.add(CONFIG.autopilot, 'brakeRate', 0.5, 10);
-  a.add(CONFIG.autopilot, 'preview', 0, 4);
-  const cr = gui.addFolder('Cruise (C, Q/E)');
-  cr.add(cruise, 'on').listen();
-  cr.add(cruise, 'target', 5, 28).listen();
-  cr.add(CONFIG.cruise, 'step', 0.5, 5);
-  cr.add(CONFIG.cruise, 'gain', 0.1, 2);
-  cr.add(CONFIG.cruise, 'overspeed', 0, 6);
-  const au = gui.addFolder('Audio');
-  au.add(CONFIG.audio, 'master', 0, 1);
-  const orf = gui.addFolder('Off road');                       // STEP G5 CHANGED: sliders for the two new numbers
-  orf.add(CONFIG.offRoad, 'slower', 0, 0.7);
-  orf.add(CONFIG.offRoad, 'topLoss', 0, 0.4);
-}
-
-// STEP P2 NEW: with ?debug, warn when a job takes too long (to find the freezes)
-function timed(label, job) {
-  if (!DEBUG) return job();
-  const start = performance.now();
-  job();
-  const ms = performance.now() - start;
-  if (ms > 100) console.warn(`SLOW ${label}: ${ms.toFixed(0)} ms at s=${roadS.toFixed(0)}`);
-}
-
 // 4. Game loop with delta time
 let last = performance.now();
 
 function frame(now) {
-  stats?.begin();
-  if (DEBUG && !ui.paused && now - last > 300) {       // STEP P2 NEW: any long freeze, whatever the cause
-    console.warn(`FREEZE: ${(now - last).toFixed(0)} ms at s=${roadS.toFixed(0)}`);
-  }
   const dt = Math.min((now - last) / 1000, CONFIG.maxDt);
   last = now;
 
@@ -295,7 +192,6 @@ function frame(now) {
   if (ui.paused && warmup <= 0) {
     updateAudio(0);
     renderer.render(scene, camera);
-    stats?.end();
     requestAnimationFrame(frame);
     return;
   }
@@ -328,17 +224,12 @@ function frame(now) {
   }
   vehicle.roadDist = carRoad.dist;                                 // STEP G5 NEW: last frame's distance to the road centre
   updateVehicle(vehicle, controls, dt);
-  readout.speed = vehicle.speed;
 
   // STEP R7 CHANGED: look only within 80 m (along the road) of the last known position,
   // so the answer never jumps to another branch of the road that passes close by.
   nearestRoadNear(vehicle.x, vehicle.z, roadS, 80, carRoad);
-  if (carRoad.dist < Infinity) {
-    roadS = carRoad.s;
-    readout.s = carRoad.s;
-    readout.offset = carRoad.offset;
-  }
-  timed('road generation', () => ensureRoad(roadS + CONFIG.roadCurve.ahead));   // STEP P2 CHANGED
+  if (carRoad.dist < Infinity) roadS = carRoad.s;
+  ensureRoad(roadS + CONFIG.roadCurve.ahead);
 
   // Decide whether the beams are on, THEN apply lights and update the HUD
   headsNow = lightMode === 'on' ||
@@ -352,7 +243,7 @@ function frame(now) {
   car.position.x = vehicle.x;
   car.position.z = vehicle.z;
 
-  timed('chunk building', () => chunkManager.update(car.position.x, car.position.z));   // STEP P2 CHANGED
+  chunkManager.update(car.position.x, car.position.z);
 
   // Sample the ground along the car's HEADING (front and rear) and ACROSS it (left and right)
   const L = car.userData.length;
@@ -374,7 +265,7 @@ function frame(now) {
   const targetRoll = THREE.MathUtils.clamp(Math.atan2(hRight - hLeft, W), -MAX_ROLL, MAX_ROLL);
   car.rotation.z += (targetRoll - car.rotation.z) * Math.min(1, CONFIG.vehicle.pitchSmooth * dt);
 
-  timed('road mesh', () => road.update(roadS));   // STEP P2 CHANGED
+  road.update(roadS);
 
   car.rotation.y = vehicle.yaw;
 
@@ -403,7 +294,6 @@ function frame(now) {
   }
 
   renderer.render(scene, camera);
-  stats?.end();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
