@@ -1,0 +1,12 @@
+/* Loaded AFTER buttons.css, so these rules win. Merge into buttons.css at cleanup. */
+
+/* Phone lights: lift LOW and HIGH above the invisible bigger tap area (.hb::after) */
+#hb-lights .half { position: relative; z-index: 1; }
+
+/* Close the gap left by the removed autopilot button (phone) */
+#hb-speed  { right: calc(100 * var(--u) + var(--sr)); }
+#hb-cruise { right: calc(335 * var(--u) + var(--sr)); }
+
+/* Same for laptop */
+body:not(.touch) #hb-speed  { right: calc(107 * var(--u)); }
+body:not(.touch) #hb-cruise { right: calc(330 * var(--u)); }

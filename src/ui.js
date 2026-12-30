@@ -6,6 +6,14 @@ import { getSpeedUnit, setSpeedUnit } from './hud.js';
 import { startHint } from './hint.js';    // STEP M8 NEW
 import { input, toggleParking } from './input.js';   // CHANGED: to release the handbrake
 
+import { startAudio } from './audio.js';   // CHANGED: phone sound fix
+
+// CHANGED: phones only allow sound after a finger LIFTS or taps, so try again on those events.
+// Calling startAudio() again is safe: it only resumes the sound.
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(type, startAudio, { capture: true });
+}
+
 // Shared flag the game loop reads every frame
 export const ui = { paused: true };
 
@@ -258,5 +266,20 @@ export function createUI(renderer, game) {
   });
 
   setPaused(true); // game starts on the menu
+
+  // CHANGED: phones play in landscape only. Held upright, a message covers the game and it pauses.
+  const rotate = document.createElement('div');
+  rotate.textContent = 'Please rotate your phone ↻';
+  rotate.style.cssText = 'position:fixed; inset:0; z-index:3000; align-items:center; justify-content:center;' +
+    'background:#0d1838; color:#fff; font:600 20px system-ui, sans-serif; text-align:center; padding:24px';
+  document.body.append(rotate);
+  const upright = window.matchMedia('(pointer: coarse) and (orientation: portrait)');
+  function checkRotation() {
+    rotate.style.display = upright.matches ? 'flex' : 'none';
+    if (upright.matches && !ui.paused) setPaused(true);
+  }
+  upright.addEventListener('change', checkRotation);
+  checkRotation();
+
   startHint();     // STEP M8 NEW: shows "Hold GAS to drive" on the first play
 }

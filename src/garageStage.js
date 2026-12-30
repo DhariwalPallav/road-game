@@ -4,7 +4,7 @@ import { latestCar } from './carFactory.js';
 import { heightAt } from './world/chunks.js';
 
 let camera = null, saved = null;
-let yaw = 0.7, pitch = 0.16, zoom = 1, spinning = true, drag = null, idleFrom = 0, before = 0;
+let yaw = 0.7, pitch = 0.16, zoom = 1, drag = null;   // CHANGED: no more auto-rotation
 const look = new THREE.Vector3();
 export const stage = { open: false };
 
@@ -13,10 +13,8 @@ export function useCamera(c) { camera = c; }   // cameraRig.js tells us which ca
 const menuEl = () => document.getElementById('menu');
 const isOpen = () => { const m = menuEl(); return !!m && m.dataset.view === 'garage' && !m.classList.contains('hidden'); };
 
-function frame(now) {
+function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min((now - before) / 1000, 0.05);
-  before = now;
   stage.open = isOpen() && !!camera && !!latestCar;
   if (!stage.open) {
     if (saved) {   // put the driving camera back
@@ -29,13 +27,13 @@ function frame(now) {
     }
     return;
   }
+  // CHANGED: a rebuilt car gets its showroom light at once, so the world does not flicker
+  latestCar.userData.showroom.intensity = 1.6;
   if (!saved) {
     saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), up: camera.up.clone(), fov: camera.fov };
     yaw = latestCar.rotation.y + Math.PI + 0.7;   // start at the front corner
     zoom = 1;
-    spinning = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
-  if (spinning && !drag && now > idleFrom) yaw += dt * 0.16;   // STEP G5: one slow turn in about 40 s
 
   // keep the car in the part of the screen the panel does not cover
   const w = window.innerWidth, h = window.innerHeight;
@@ -69,7 +67,7 @@ window.addEventListener('pointermove', (e) => {
   drag.x = e.clientX;
   drag.y = e.clientY;
 });
-const release = () => { if (drag) idleFrom = performance.now() + 3000; drag = null; };   // turns again after 3 s
+const release = () => { drag = null; };
 window.addEventListener('pointerup', release);
 window.addEventListener('pointercancel', release);
 window.addEventListener('wheel', (e) => {

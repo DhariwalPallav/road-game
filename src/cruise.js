@@ -1,18 +1,21 @@
 // Cruise control. The set speed (cruise.target, in m/s) is shared with the autopilot.
 import { CONFIG } from './config.js';
-import { autopilot } from './autopilot.js';
+
+// CHANGED: limits in km/h (move to config.js at cleanup)
+const MIN_KMH = 25;    // cruise cannot be switched on below this
+const MAX_KMH = 125;
+const STEP_KMH = 5;    // one + or - tap
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export const cruise = {
   on: false,
-  target: CONFIG.autopilot.maxSpeed,   // m/s; the autopilot's default speed until you change it
+  target: CONFIG.autopilot.maxSpeed,   // m/s; shown in the box until you first use cruise
 };
 
 // Key presses only RECORD a request; updateCruise() acts on it inside the game loop,
 // where the car's speed is known. Keys are ignored while the menu is open.
 const pending = { toggle: false, delta: 0 };
-let chosen = false;   // STEP U5 NEW: did the player pick a speed while cruise was off?
 
 // STEP M6 NEW: the same two requests, callable from on-screen buttons (see buttons.js)
 export function toggleCruise() { pending.toggle = true; }
@@ -25,18 +28,26 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Comma' || e.code === 'BracketLeft') adjustSpeed(-1);      // STEP U5 CHANGED
 });
 
+// CHANGED: move to the next multiple of 5 km/h (67 + gives 70, 67 - gives 65)
+function stepSpeed(kmh, delta) {
+  const units = kmh / STEP_KMH;
+  const base = delta > 0 ? Math.floor(units + 0.001) : Math.ceil(units - 0.001);
+  return clamp((base + delta) * STEP_KMH, MIN_KMH, MAX_KMH);
+}
+
 // Call once per frame, before the controls are built.
 export function updateCruise(speed, input) {
-  const c = CONFIG.cruise;
   if (pending.toggle) {
-    cruise.on = !cruise.on;
-    // STEP U5 CHANGED: use the speed you picked; otherwise "set speed here"
-    if (cruise.on && !chosen) cruise.target = clamp(speed, c.min, c.max);
-    chosen = false;
+    const kmh = speed * 3.6;
+    if (cruise.on) cruise.on = false;
+    else if (kmh >= MIN_KMH - 0.5) {   // CHANGED: always starts at the speed you are driving
+      cruise.on = true;
+      cruise.target = clamp(kmh, MIN_KMH, MAX_KMH) / 3.6;
+    }
   }
-  if (pending.delta !== 0) {   // STEP U5 CHANGED: works even while cruise is off
-    cruise.target = clamp(cruise.target + pending.delta * c.step, c.min, c.max);
-    if (!cruise.on && !autopilot.on) chosen = true;
+  // CHANGED: + and - only work while cruise is on
+  if (pending.delta !== 0 && cruise.on) {
+    cruise.target = stepSpeed(cruise.target * 3.6, pending.delta) / 3.6;
   }
   pending.toggle = false;
   pending.delta = 0;

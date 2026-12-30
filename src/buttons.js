@@ -1,6 +1,7 @@
 // STEP U1 (whole file): the phone buttons from your design.
 import './buttons.css';
 import './icons.css';   // STEP U3 NEW
+import './buttons-fix.css';   // CHANGED: phone lights tap + autopilot gap
 import { autopilot } from './autopilot.js';   // STEP U5
 import { cruise, toggleCruise, adjustSpeed } from './cruise.js';
 import { input, toggleParking } from './input.js';

@@ -5,7 +5,7 @@ import { journey } from './journey.js';   // STEP G6 NEW: coins come from distan
 
 // STEP G6 NEW: the price of "Any colour"
 const PRICE = 50;          // coins each time a custom colour is applied
-const COINS_PER_KM = 10;   // earned by driving
+const COINS_PER_KM = 15;   // CHANGED (was 10): earned by driving
 const WALLET_KEY = 'roadgame.wallet';
 
 const STYLE_KEY = 'roadgame.style';
@@ -56,6 +56,7 @@ export function createGarage(state, onChange) {
   function changed() {
     const style = {};
     for (const key of KEYS) style[key] = state[key];
+    if (trying) style[trying.key] = trying.before ?? '';   // CHANGED: never save an unpaid colour
     try { localStorage.setItem(STYLE_KEY, JSON.stringify(style)); } catch { /* ignore */ }
     onChange(state);
   }
@@ -63,10 +64,11 @@ export function createGarage(state, onChange) {
   const panel = el('div');
   panel.id = 'garage';
   const hint = el('div', 'g-hint', 'Make it yours. Drag the car to turn it.');
+  const purse = el('h3');   // CHANGED: coin balance, always at the top
   const tabs = el('div', 'g-tabs');
   const card = el('div', 'g-card');
   const foot = el('div', 'g-foot');
-  panel.append(hint, tabs, card, foot);
+  panel.append(hint, purse, tabs, card, foot);
   let current = PARTS[0];
   // STEP G6 NEW: take back a preview that was not paid for
   function cancelTry() {
@@ -75,7 +77,12 @@ export function createGarage(state, onChange) {
     trying = null;
     onChange(state);
   }
-  const set = (values) => { cancelTry(); Object.assign(state, values); changed(); };
+  // CHANGED: finish and slider changes keep the preview; only a new colour replaces it
+  const set = (values) => {
+    if (trying && trying.key in values) trying = null;
+    Object.assign(state, values);
+    changed();
+  };
   function pay() {
     if (!trying || coins() < PRICE) return;
     wallet.spent += PRICE;
@@ -105,6 +112,7 @@ export function createGarage(state, onChange) {
     const part = current, chosen = String(state[part.color] ?? '').toLowerCase();
     for (const t of tabs.children) t.setAttribute('aria-pressed', String(t.dataset.id === part.id));
     card.textContent = '';
+    purse.textContent = `🪙 ${coins()} coins · earn ${COINS_PER_KM} per km`;
 
     const paints = el('div', 'g-paints');
     for (const [name, colour] of part.paints) {
@@ -125,7 +133,7 @@ export function createGarage(state, onChange) {
     picker.addEventListener('change', draw);
     custom.append(picker, el('small', '', `Any colour · ${PRICE} coins`));
     paints.append(custom);
-    card.append(el('h3', '', `Colour · you have ${coins()} coins`), paints);
+    card.append(el('h3', '', 'Colour'), paints);
     if (trying) {
       const enough = coins() >= PRICE;
       const buy = button('g-buy', enough ? `Keep this colour · ${PRICE} coins` : `Drive ${((PRICE - coins()) / COINS_PER_KM).toFixed(1)} km more to keep it`, null, pay);
