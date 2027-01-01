@@ -24,8 +24,9 @@ export function groundColorAt(x, z, target) {
   const amount = THREE.MathUtils.smoothstep(largeNoise(x, z, large), -0.15, 0.35);
   target.set(biome.ground).lerp(patchColor.set(biome.patch), amount);
 
-  // STEP G6 NEW: 2. a little brighter or darker from point to point
-  target.multiplyScalar(1 + fineNoise(x, z, fine) * fineStrength);
+  // STEP D15 CHANGED: allow a biome (desert) to override fine speckle strength cleanly
+  const fineStr = biome.fineStrength ?? fineStrength;
+  target.multiplyScalar(1 + fineNoise(x, z, fine) * fineStr);
 
   // STEP G12 NEW: 3. long streaks of slightly different colour, stretched along the wind
   if (biome.streak) {

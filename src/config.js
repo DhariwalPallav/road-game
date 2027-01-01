@@ -49,14 +49,13 @@ export const CONFIG = {
     offset: 2625,         // shifts the noise: a different offset gives a different road
     ahead: 800,           // the game keeps this many metres of road generated ahead of the car
     noise: { frequency: 0.003814, octaves: 2, lacunarity: 2, gain: 0.4 },
-        // STEP R6 NEW: bends that steer away from steep side slopes
+    // STEP R6 NEW: bends that steer away from steep side slopes
     slope: {
       look: 30,    // metres ahead where we sample the hills
       side: 12,    // metres to the left and right of that point
       gain: 0.3,   // bend added per unit of cross slope (0 = off, road is exactly as before)
     },
-        // STEP R8 NEW: bend away from earlier parts of the road
-        // STEP R9 NEW (replaces avoid): rewind and retry when the road comes near an earlier part
+    // STEP R9 NEW (replaces avoid): rewind and retry when the road comes near an earlier part
     noCross: {
       minDist: 60,    // a new sample closer than this to an old part triggers a rewind
       gap: 250,       // parts less than this many metres behind along the road do not count
@@ -66,7 +65,7 @@ export const CONFIG = {
     },
   },
 
-    // STEP R5 NEW: road style presets (the menu will pick one of these)
+  // STEP R5 NEW: road style presets (the menu will pick one of these)
   roadStyles: {
     straight: { windiness: 0,    deadZone: 0.2 },
     gentle:   { windiness: 0.45, deadZone: 0.2 },
@@ -106,14 +105,14 @@ export const CONFIG = {
   },
 
   garage: {
-  color: '#d94f3d',
-  wheelScale: 1,       // 1 = normal wheels
-  spoiler: 'none',     // 'none' | 'small' | 'large'
-  rideHeight: 0.05,    // metres the body sits above the wheel line
+    color: '#d94f3d',
+    wheelScale: 1,       // 1 = normal wheels
+    spoiler: 'none',     // 'none' | 'small' | 'large'
+    rideHeight: 0.05,    // metres the body sits above the wheel line
   },
 
-  time: { 
-    start: 0.35, 
+  time: {
+    start: 0.35,
     dayLength: 600,
     duskLight: 0.9,     // STEP G6 NEW: soft fill light at sunrise and sunset (was 0.35)
   },
@@ -126,7 +125,9 @@ export const CONFIG = {
   // STEP B1 NEW: one preset per biome. treeDensity + rockDensity must stay at 1 or less.
   biomes: {
     forest: { ground: 0x5f8f4e, patch: 0x7c9a4a, crown: 0x2f6b3a, treeDensity: 0.7,  rockDensity: 0,    grass: 0.95, bush: 1,    flowers: true },
-    desert: { ground: 0xd9b26f, patch: 0xbd8a52, streak: 0.08, crown: 0x2f6b3a, treeDensity: 0,    rockDensity: 0.025, grass: 0,    bush: 0.2,  flowers: false },
+    // STEP D15 CHANGED: clean sun-bleached sand with minimal brown patch/speckle so sunlight drives dune shading
+    desert: { ground: 0xdec496, patch: 0xd5b887, streak: 0.02, fineStrength: 0.025, crown: 0x2f6b3a, treeDensity: 0, rockDensity: 0, grass: 0, bush: 0.2, flowers: false,
+              shoulder: { width: 6, color: 0xd8bd8d, strength: 0.35, darken: 0.98, gravelMix: 0.15 } },
     snow:   { ground: 0xdde6ee, patch: 0xbccbe2, streak: 0, cap: 0xf4f8fc, shadow: 0xcfdcff, crown: 0x7fa396, treeDensity: 0.45, rockDensity: 0.008, grass: 0,    bush: 0.15, flowers: false },
   },
 
@@ -136,9 +137,7 @@ export const CONFIG = {
     tile: 4,          // keep 64 divided by this a whole number (2, 4, 8)
     styles: {
       forest: { count: 3200, length: 7, width: 1.5, contrast: 0.3, blotches: 70, blotchSize: 20 },
-      // STEP G12 CHANGED: kind 'ripples' = wind ripples, 'snow' = soft drifts and glints (all very gentle)
-      desert: { kind: 'ripples', ripples: 10, warp: 0.35, contrast: 0.1,  grain: 0.05 },
-      // snow: relief = how lumpy (average tilt, 0.15 is about 8 degrees); stretch = lumps longer along the wind; tile in metres
+      desert: { kind: 'ripples', ripples: 9, warp: 0.35, contrast: 0.16, grain: 0.07, relief: 0.16 },
       snow:   { kind: 'snow',    contrast: 0.05, grain: 0.05, sparkle: 70, relief: 0.12, stretch: 1, tile: 8 },
     },
   },
@@ -202,7 +201,6 @@ export const CONFIG = {
   },
 
   // STEP S2 NEW: what the sky looks like in each weather
-  // cover = share of sky with cloud (0..1), veil = sun/moon visibility, stars = star visibility, overcast = how grey the sky turns
   skyWeather: {
     clear: { cover: 0.38, color: 0xffffff, opacity: 0.9,  veil: 1,    stars: 1,    overcast: 0 },
     fog:   { cover: 0.35, color: 0xeeeaea, opacity: 0.5,  veil: 0.9,  stars: 0.4,  overcast: 0 },
